@@ -1,0 +1,968 @@
+NEAR TALK – Complete Post-Update Bug Fixes, Smart Connectivity, Voice Changer Improvement, File Sharing Separation, and Safe Feature Removal
+
+PROJECT INSTRUCTIONS
+
+You are working on the existing NEAR TALK Android application.
+
+The application has already been updated, but several problems have been discovered during testing. There are also important feature changes that must be implemented.
+
+Your responsibility is to inspect the current codebase, identify the actual causes of the problems, implement reliable solutions, and preserve all existing working functionality.
+
+This is a production-quality Android application task. Do not make superficial UI-only fixes. Investigate the underlying architecture, connection lifecycle, audio processing, networking, database, and Android system behavior.
+
+Do not rebuild the application from scratch. Do not unnecessarily replace existing working implementations.
+
+PART 1 – CRITICAL BLUETOOTH CONNECTION STATUS BUG
+
+1.1 Current Problem
+
+The following behavior has been observed:
+
+- When Bluetooth is enabled on both devices, NEAR TALK connects through Bluetooth.
+- When Bluetooth is disabled and Hotspot connectivity is used, communication works through Hotspot.
+- When Bluetooth and Hotspot are disabled and Wi-Fi Direct is used, communication works through Wi-Fi Direct.
+
+However, a serious bug exists:
+
+Even after Bluetooth is disabled on both phones, NEAR TALK continues to display that a Bluetooth connection is active.
+
+In some cases:
+
+- Hotspot is also disabled.
+- Wi-Fi Direct is also disabled.
+- The application still displays Bluetooth Connected.
+- The user can still initiate a call.
+- The call appears to go through even though no expected direct transport should be available.
+
+This behavior must be investigated carefully.
+
+1.2 Required Investigation
+
+Determine exactly why the application reports a Bluetooth connection after Bluetooth has been disabled.
+
+Inspect:
+
+- Bluetooth connection callbacks.
+- Bluetooth adapter state listeners.
+- Bluetooth socket lifecycle.
+- ConnectionManager.
+- Transport selection logic.
+- ConnectionState.
+- Active session management.
+- Call signaling.
+- Peer connection records.
+- Cached connection states.
+- Background services.
+- Reconnection handlers.
+- UI state observers.
+- Any server-based or signaling-only communication paths.
+
+Investigate whether the displayed connection is:
+
+1. A stale Bluetooth session.
+2. An incorrectly retained connection state.
+3. A signaling connection rather than an actual communication transport.
+4. A different active transport incorrectly labeled as Bluetooth.
+5. A call invitation being delivered without an operational media connection.
+6. A real connection maintained through another network path.
+
+Do not assume that the ability to send a call invitation proves that Bluetooth is carrying the call.
+
+1.3 Required Solution
+
+Implement a reliable transport-state system.
+
+The application must distinguish between:
+
+- Radio Enabled.
+- Radio Disabled.
+- Peer Discovered.
+- Connection Requested.
+- Connecting.
+- Transport Connected.
+- Handshake Completed.
+- Authenticated Session.
+- Operational Communication.
+- Disconnected.
+- Connection Failed.
+
+A connection must not be marked as operational merely because a peer was previously discovered or a connection callback was received.
+
+When Bluetooth is disabled:
+
+- Immediately invalidate the Bluetooth transport.
+- Close affected Bluetooth sockets.
+- Cancel pending Bluetooth connection attempts.
+- Clear obsolete Bluetooth session states.
+- Update the UI accurately.
+- Prevent new communication from being routed through a nonexistent Bluetooth connection.
+- Attempt another supported transport only if available and permitted.
+
+Apply equivalent state validation to Wi-Fi Direct and Hotspot.
+
+Never display a transport as Connected unless a real, validated transport session exists.
+
+If a call can still send signaling through a separate service, clearly distinguish signaling availability from actual voice/video media connectivity.
+
+A call must not falsely appear fully connected when its required media transport is unavailable.
+
+PART 2 – SMART HYBRID CONNECTION MANAGER
+
+2.1 Automatic Connection
+
+The application must automatically discover and connect nearby paired devices when supported connectivity becomes available.
+
+Expected behavior:
+
+- Bluetooth becomes available: discover and connect through the appropriate Bluetooth mechanism.
+- Wi-Fi Direct becomes available: automatically initiate or resume Wi-Fi Direct discovery and connection.
+- Hotspot or local Wi-Fi becomes available: discover and establish the appropriate local connection.
+- A transport becomes unavailable: detect the loss and recover safely.
+
+Wi-Fi Direct must not require the user to manually restart discovery repeatedly.
+
+Investigate Android Wi-Fi Direct limitations, permissions, discovery callbacks, group formation, connection negotiation, and device-specific behavior.
+
+Use native Android APIs appropriately.
+
+Do not assume that Android allows silent activation of every wireless setting. If system approval or user action is required, provide a clear and minimal permission or connection flow.
+
+2.2 Deterministic Transport Priority
+
+The application currently behaves as if Bluetooth is selected first, then Hotspot, then Wi-Fi Direct.
+
+This selection must be redesigned into a clear and predictable policy.
+
+Use the following desired preference for high-speed local communication and file transfer:
+
+1. Wi-Fi Direct – preferred high-speed local transport.
+2. Hotspot / Local Wi-Fi – alternative high-speed local transport.
+3. Bluetooth – fallback transport and discovery/control where appropriate.
+
+Bluetooth Low Energy may be used for nearby discovery, identification, and control where supported, independently of the high-speed data transport.
+
+For real-time calls, select the best validated transport supported by the existing architecture, considering stability, latency, and actual media capability.
+
+If a healthy communication session is already active, do not disconnect it merely because a higher-priority transport becomes available.
+
+Only upgrade or migrate an active session when a safe handover has been implemented and verified.
+
+2.3 When All Connectivity Options Are Enabled
+
+The application must make its transport selection predictable.
+
+Example:
+
+Device A and Device B both have:
+
+- Bluetooth enabled.
+- Wi-Fi enabled.
+- Wi-Fi Direct available.
+- Hotspot available or an appropriate local Wi-Fi connection.
+
+The application must not randomly switch between transports.
+
+It must:
+
+1. Discover available transports.
+2. Validate peer availability.
+3. Establish a real connection.
+4. Perform the required handshake.
+5. Select the highest-priority operational transport.
+6. Display the actual active transport.
+7. Maintain the session until it becomes unhealthy or unavailable.
+
+The UI should clearly identify the actual transport being used.
+
+Do not display multiple transports as simultaneously active unless multiple operational sessions genuinely exist.
+
+2.4 Connection Recovery
+
+If the active transport fails:
+
+- Detect the failure promptly.
+- Preserve the communication session where possible.
+- Attempt a supported fallback.
+- Avoid unnecessary disconnections.
+- Avoid duplicate connection attempts.
+- Prevent stale connection indicators.
+- Reconnect without damaging unrelated active sessions.
+
+For file transfers, preserve Transfer ID, transferred bytes, and recovery state.
+
+Do not restart a completed or partially completed transfer unnecessarily.
+
+PART 3 – COMPLETE VOICE CHANGER REWORK
+
+3.1 Current Problem
+
+The current voice changer is extremely poor.
+
+The existing Male, Female, and Child voice options do not produce convincing results.
+
+The transformed audio sounds unnatural and unpleasant.
+
+Simply changing pitch is not sufficient.
+
+This feature needs a serious technical audit and improvement.
+
+3.2 Required Investigation
+
+Inspect the complete existing voice changer implementation, including:
+
+- AudioRecord input.
+- AudioTrack output.
+- Audio buffer management.
+- Sample-rate handling.
+- Pitch-shifting algorithm.
+- Formant processing.
+- Spectral processing.
+- Voice transformation pipeline.
+- Noise reduction.
+- Audio normalization.
+- Clipping and distortion.
+- Processing latency.
+- Audio routing.
+- Integration with individual audio calls, video calls, and chat-based Push-to-Talk.
+
+Identify whether the poor output is caused by:
+
+- Incorrect pitch shifting.
+- Incorrect formant preservation or transformation.
+- Poor resampling.
+- Buffer underruns or overruns.
+- Incorrect audio channel configuration.
+- Distorted audio processing.
+- Poor algorithm selection.
+- Incorrect processing order.
+- Excessive latency.
+
+3.3 Required Voice Quality
+
+Improve the voice changer with a technically appropriate combination of:
+
+- Pitch transformation.
+- Formant transformation.
+- Spectral envelope processing.
+- Voice timbre transformation.
+- Noise reduction.
+- Proper resampling.
+- Stable real-time audio buffering.
+- Appropriate voice-processing algorithms.
+
+The Male, Female, and Child presets must have clearly distinguishable intended sound characteristics.
+
+Do not implement these categories as simple pitch presets and claim that the problem is solved.
+
+If the existing architecture cannot produce acceptable results, investigate suitable offline-capable voice-conversion models or other advanced signal-processing approaches.
+
+Consider:
+
+- Android hardware capability.
+- Model size.
+- CPU/GPU/NPU availability.
+- Memory usage.
+- Real-time latency.
+- Battery consumption.
+- Offline operation.
+- Audio quality.
+
+Prefer offline processing where feasible because NEAR TALK is designed for nearby communication.
+
+Do not introduce a large model or dependency without evaluating its actual performance on Android devices.
+
+Do not promise human-identical voice conversion without testing and evidence.
+
+3.4 Protect Existing Communication
+
+Voice changer improvements must not damage:
+
+- Individual audio calling.
+- Individual video calling.
+- Audio during video calls.
+- Chat-based Walkie-Talkie.
+- Microphone capture and speaker playback.
+
+The voice changer must integrate with the existing audio architecture safely.
+
+Provide an option to disable voice effects and use the original microphone audio.
+
+PART 4 – SCREEN LOCK / WAKE LOCK PROBLEM
+
+4.1 Current Problem
+
+When NEAR TALK is open, the phone appears to remain unlocked.
+
+After exiting the application, the user discovers that the phone has locked and must unlock it again.
+
+Investigate the actual behavior rather than assuming a cause.
+
+4.2 Required Investigation
+
+Inspect:
+
+- FLAG_KEEP_SCREEN_ON.
+- Window flags.
+- PowerManager WakeLock.
+- Activity lifecycle.
+- onResume().
+- onPause().
+- onStop().
+- onDestroy().
+- Background services.
+- Call-related screen behavior.
+- Screen timeout handling.
+- Any code that modifies keyguard or screen-lock behavior.
+
+Determine whether the application is unnecessarily preventing the screen from timing out or retaining a WakeLock.
+
+4.3 Required Solution
+
+- Do not prevent normal Android screen locking unnecessarily.
+- Release WakeLocks when no longer needed.
+- Remove screen-on flags when their intended use ends.
+- Handle Activity lifecycle transitions correctly.
+- Do not bypass Android security.
+- Do not alter the user's system lock settings.
+- Keep the screen awake only when an existing feature genuinely requires it and the user experience justifies it.
+
+After exiting NEAR TALK, Android must behave normally.
+
+PART 5 – EXIT CONFIRMATION SYSTEM
+
+5.1 Current Problem
+
+Pressing the Back button exits NEAR TALK immediately without confirmation.
+
+5.2 Required Solution
+
+Implement a polished exit confirmation dialog.
+
+When the user presses Back to exit the application, display:
+
+Exit NEAR TALK?
+
+Buttons:
+
+- Stay
+- Exit
+
+Behavior:
+
+- Stay: Close the dialog and keep the application open.
+- Exit: Exit safely.
+- If a call or file transfer is active, handle the operation safely and avoid accidental interruption.
+- Do not show the exit dialog for ordinary navigation between screens.
+- Follow the application's existing navigation architecture.
+
+Use the application's visual design system and maintain a professional UI.
+
+PART 6 – REMOVE GROUP VOICE CALLING ONLY
+
+The user has decided to remove the group audio calling system.
+
+The group voice calling feature must be removed completely.
+
+Remove:
+
+- Group audio call initiation.
+- Group audio call receiving.
+- Group audio call invitations.
+- Group call participant management.
+- Group call-specific signaling.
+- Group call-specific session management.
+- Group call UI and controls.
+- Group call-specific notifications.
+- Group call-only services and database structures, if unused elsewhere.
+
+However, preserve:
+
+- Individual one-to-one audio calling.
+- Individual one-to-one video calling.
+- Audio during individual video calls.
+- Group text chat.
+- Chat-based Walkie-Talkie / Push-to-Talk.
+
+Do not remove the application's individual audio/video calling systems.
+
+CRITICAL SHARED AUDIO PROTECTION
+
+The group calling implementation may share audio components with other retained features.
+
+Before deleting any audio-related class or component, inspect all dependencies.
+
+Protect shared components such as:
+
+- AudioRecord.
+- AudioTrack.
+- AudioManager.
+- Shared audio engines.
+- Shared audio services.
+- Audio codecs.
+- Audio encoders and decoders.
+- Audio routing.
+- Microphone capture.
+- Speaker playback.
+- Audio buffers.
+- Shared transport interfaces.
+- Shared callbacks.
+- Shared session lifecycle components.
+
+If a class contains both group-call-specific logic and shared functionality, separate the group-call-specific logic without deleting the shared implementation.
+
+Never delete a shared audio engine merely because group calling also uses it.
+
+The final result must preserve the original individual calling architecture.
+
+PART 7 – REMOVE THE SEPARATE WALKIE-TALKIE CHANNEL SYSTEM
+
+The application currently has a separate Walkie-Talkie channel system.
+
+Remove that standalone channel-based feature completely.
+
+Remove:
+
+- Channel creation.
+- Channel discovery.
+- Channel joining and leaving.
+- Channel participant lists.
+- Channel-specific Push-to-Talk.
+- Channel-specific screens and navigation.
+- Channel-specific services and signaling.
+- Channel-specific database structures and listeners, if no longer needed.
+
+However:
+
+Keep the existing Walkie-Talkie / Push-to-Talk feature inside individual chats.
+
+Do not remove or damage its microphone capture, audio transmission, reception, playback, controls, or shared audio components.
+
+PART 8 – SEPARATE ORDINARY CHAT ATTACHMENTS FROM LARGE FILE SHARING
+
+This is an important product architecture change.
+
+The application currently has file-sharing functionality in the main chat and a separate dedicated File Sharing section.
+
+The two systems must have clearly separated responsibilities.
+
+8.1 Main Chat – Ordinary Attachments Only
+
+Inside normal individual chats and group text chats, users should be able to send ordinary communication content:
+
+- Text messages.
+- Images.
+- Voice messages.
+- Small documents.
+- Other small chat attachments already supported by the existing architecture.
+
+Remove the large-file transfer functionality from the main chat attachment interface.
+
+Do not show large-file transfer controls or duplicate large-file transfer workflows inside ordinary chat.
+
+Do not remove ordinary image, voice, text, or small-document messaging.
+
+Preserve the existing chat UI and messaging behavior wherever possible.
+
+If attachment size limits are needed, implement clear and configurable limits with appropriate validation and user-friendly messages.
+
+Do not arbitrarily impose tiny limits that make ordinary document sharing inconvenient.
+
+8.2 Dedicated File Sharing Section – All Large Files
+
+Large file sharing must remain available through the separate dedicated File Sharing option.
+
+This is the only place where users should perform the dedicated large-file transfer workflow.
+
+Preserve the existing dedicated File Sharing screen and QR-based pairing workflow.
+
+The dedicated section should support the existing intended file types, such as:
+
+- Images.
+- Videos.
+- Audio files.
+- Documents.
+- Other supported files.
+
+Do not add multi-device simultaneous sending in this update. Keep the current two-device transfer workflow reliable first.
+
+PART 9 – DEDICATED QR-BASED FILE TRANSFER WORKFLOW
+
+The existing dedicated file-sharing screen already uses QR-code scanning.
+
+Preserve and improve this workflow.
+
+9.1 Sender Workflow
+
+1. The sender opens the dedicated File Sharing section.
+2. The sender selects Send.
+3. The application displays the appropriate QR/pairing workflow.
+4. The sender selects one or more files.
+5. The sender waits for the receiving device to establish or approve the transfer session.
+6. The sender sees the receiver's identity and transfer details.
+7. The sender initiates the transfer after the required pairing/approval steps.
+8. A clear progress interface displays transfer status, speed, and completion.
+
+9.2 Receiver Workflow
+
+1. The receiver opens the dedicated File Sharing section.
+2. The receiver selects Receive.
+3. The receiver displays the QR code or scans the sender's QR code according to the existing pairing architecture.
+4. The receiver sees the sender's identity and transfer request.
+5. The receiver can Accept or Reject the incoming transfer.
+6. Only after acceptance should the transfer begin.
+7. The receiver sees file name, file size, transfer progress, and completion status.
+8. After successful completion, verify file integrity and make the file accessible through the appropriate Android storage mechanism.
+
+Do not silently accept unexpected incoming files.
+
+Do not expose private file information before the receiver has an appropriate reason to view it.
+
+If the existing QR workflow uses a different sender/receiver order, preserve its valid pairing design while ensuring that both devices clearly understand their roles and that the receiver can approve the transfer.
+
+9.3 What Happens When Wi-Fi Is Disabled?
+
+This is a required part of the implementation.
+
+Do not assume Wi-Fi Direct or Hotspot is always available.
+
+Implement a reliable connection preparation process.
+
+When the user starts a large-file transfer:
+
+1. Detect available transports.
+2. Identify whether Wi-Fi Direct is operational.
+3. Check whether an appropriate local Wi-Fi or Hotspot connection exists.
+4. If no high-speed transport is available, guide the user through the supported connection setup.
+5. If Android requires user approval to enable or configure Wi-Fi-related features, show the appropriate system interface.
+6. Do not silently bypass Android restrictions.
+7. If Wi-Fi Direct cannot be established, attempt the supported Hotspot/Local Wi-Fi fallback.
+8. If neither high-speed transport is available, use Bluetooth only if the existing transfer protocol supports the file size and transfer requirements.
+9. Otherwise, explain clearly that a suitable connection is required and provide a Retry action.
+
+The application must not pretend that a large-file transfer has started when no operational data transport exists.
+
+9.4 Transport Selection for File Sharing
+
+Use this priority:
+
+1. Wi-Fi Direct – primary high-speed file transfer.
+2. Hotspot / Local Wi-Fi – secondary high-speed transfer.
+3. Bluetooth – fallback where technically supported.
+
+Bluetooth Low Energy may be used for discovery, pairing, and control, but do not confuse BLE discovery with high-speed file transfer capability.
+
+QR scanning must identify/pair the devices and initiate the workflow. It must not force the transfer to use Bluetooth.
+
+The Connection Manager must select the actual operational transport.
+
+9.5 Transfer Reliability
+
+Preserve and improve existing capabilities where available:
+
+- Chunk-based transfer.
+- Transfer queue.
+- Transfer progress.
+- Pause and resume.
+- Retry.
+- Recovery after disconnection.
+- Transfer ID.
+- Resume offset.
+- File integrity verification.
+- SHA-256 verification.
+- Existing encryption.
+- Transfer history.
+- Safe temporary file management.
+
+If Wi-Fi Direct disconnects during a transfer:
+
+- Detect the disconnection.
+- Preserve the incomplete transfer state.
+- Attempt recovery using an available supported transport.
+- Resume from the last verified position where the existing protocol allows it.
+- Do not restart the entire file unnecessarily.
+- Do not mark a partially received file as complete.
+- Verify the final file before reporting success.
+
+Avoid switching transports unnecessarily during a healthy active transfer.
+
+PART 10 – WIFI DIRECT STABILITY AND DEVICE MANAGEMENT
+
+Wi-Fi Direct must be made more reliable.
+
+Inspect:
+
+- WifiP2pManager.
+- Discovery lifecycle.
+- Group formation.
+- Group owner behavior.
+- Peer discovery.
+- Connection negotiation.
+- Group removal.
+- Socket management.
+- TCP server/client handling.
+- Connection callbacks.
+- Device-specific Android restrictions.
+
+Avoid unnecessary removeGroup() calls.
+
+Do not destroy an existing Wi-Fi Direct group or active connection merely to restart discovery or add a new operation.
+
+Keep independent sessions and connections isolated.
+
+Do not assume that every Android phone supports the same number of Wi-Fi Direct clients.
+
+The current requirement is reliable two-device communication and file transfer, not adding new multi-device transfer capabilities.
+
+PART 11 – USER INTERFACE AND EXPERIENCE
+
+Maintain NEAR TALK's existing visual identity.
+
+The updated application should clearly distinguish:
+
+- Individual chat.
+- Group text chat.
+- Individual audio calling.
+- Individual video calling.
+- Chat-based Walkie-Talkie.
+- Dedicated large-file sharing.
+
+Remove all obsolete group calling and standalone channel UI.
+
+Do not leave:
+
+- Dead buttons.
+- Empty screens.
+- Broken navigation.
+- Unused menu entries.
+- Duplicate file-sharing entry points for large files.
+- Misleading connection indicators.
+- Old group calling controls.
+
+The UI should clearly display:
+
+- Actual active transport.
+- Connection state.
+- Incoming file requests.
+- Sender/receiver identity.
+- Transfer progress.
+- Connection failures.
+- Retry options.
+- Voice changer status and selected preset.
+
+All error messages must be understandable to ordinary users.
+
+PART 12 – DATABASE, SERVICES, MANIFEST, AND CLEANUP
+
+Inspect the complete project before deleting any feature-specific components.
+
+Remove only structures exclusively required by the removed group voice calling and standalone Walkie-Talkie channel features.
+
+Preserve:
+
+- Individual messages.
+- Group text messages.
+- Individual call data.
+- Chat-based Push-to-Talk dependencies.
+- File-transfer history.
+- Pairing information.
+- Transport configuration.
+- Shared audio services.
+- Shared networking services.
+
+Review:
+
+- AndroidManifest.xml.
+- Permissions.
+- Services.
+- Receivers.
+- Workers.
+- Database entities.
+- Database migrations.
+- Navigation.
+- Dependency injection.
+- Gradle dependencies.
+- Unused resources.
+
+Do not remove a permission, service, library, or class if any retained feature still depends on it.
+
+Database migrations must preserve unrelated user data.
+
+PART 13 – MANDATORY TESTING
+
+Perform structured testing after implementation.
+
+Test A – Bluetooth State Accuracy
+
+1. Enable Bluetooth on both devices.
+2. Connect them.
+3. Verify Bluetooth is genuinely operational.
+4. Disable Bluetooth on Device A.
+5. Verify Bluetooth is no longer displayed as active.
+6. Disable Bluetooth on Device B.
+7. Verify both devices accurately show the resulting connection state.
+8. Turn off Hotspot and Wi-Fi Direct.
+9. Attempt to initiate a call.
+10. Confirm that the application does not falsely report a working communication session.
+
+Test B – Transport Selection
+
+Test the following configurations:
+
+Bluetooth| Hotspot / Local Wi-Fi| Wi-Fi Direct| Expected behavior
+ON| OFF| OFF| Bluetooth, if validated
+OFF| ON| OFF| Hotspot / Local Wi-Fi
+OFF| OFF| ON| Wi-Fi Direct
+ON| ON| ON| Wi-Fi Direct preferred if operational
+ON| ON| OFF| Hotspot preferred if operational
+ON| OFF| ON| Wi-Fi Direct preferred if operational
+OFF| OFF| OFF| No false Connected state
+
+Also test the case where a higher-priority transport becomes available while a healthy session is already active.
+
+Test C – Wi-Fi Direct Automatic Connection
+
+- Enable Wi-Fi Direct on both devices.
+- Verify automatic discovery.
+- Verify connection negotiation.
+- Verify actual communication.
+- Test disconnection and recovery.
+- Verify that the application does not require repeated manual restarts.
+
+Test D – Voice Changer
+
+Test every preset:
+
+- Male.
+- Female.
+- Child.
+- Original voice / Effects Off.
+
+Test actual voice input and output on physical devices.
+
+Evaluate intelligibility, distortion, noise, latency, clipping, and consistency.
+
+Do not claim improvement solely because the UI labels changed.
+
+Test E – Screen Lock
+
+- Open NEAR TALK.
+- Allow the normal screen timeout to occur.
+- Verify that the application is not unnecessarily preventing screen lock.
+- Exit the application.
+- Verify normal Android locking behavior.
+- Check that WakeLocks are released appropriately.
+
+Test F – Exit Confirmation
+
+- Press Back from the main screen.
+- Verify that the confirmation dialog appears.
+- Select Stay and verify the application remains open.
+- Repeat and select Exit.
+- Verify safe exit.
+- Check active call and transfer handling.
+
+Test G – Individual Audio Calling
+
+Verify:
+
+- Incoming call.
+- Accept and reject.
+- Microphone capture.
+- Two-way audio transmission.
+- Playback.
+- Call termination.
+- Reconnection and resource cleanup.
+
+Test H – Individual Video Calling
+
+Verify:
+
+- Incoming video call.
+- Camera operation.
+- Video transmission.
+- Two-way audio.
+- Speaker playback.
+- Camera switching, if supported.
+- Call termination.
+
+Test I – Chat-Based Walkie-Talkie
+
+Verify:
+
+- Push-to-Talk interaction.
+- Microphone capture.
+- Transmission.
+- Reception.
+- Audio playback.
+- Both communication directions.
+
+Test J – Group Text Chat
+
+Verify that group messaging works correctly after group voice calling has been removed.
+
+Test K – Dedicated File Sharing
+
+Test:
+
+1. QR pairing.
+2. Sender selection.
+3. Receiver discovery.
+4. Incoming transfer request.
+5. Accept and Reject.
+6. Small file transfer.
+7. Large file transfer.
+8. Wi-Fi Direct transfer.
+9. Hotspot/Local Wi-Fi transfer.
+10. Bluetooth fallback where supported.
+11. Wi-Fi unavailable scenario.
+12. Connection loss and recovery.
+13. Resume behavior.
+14. Final file integrity verification.
+
+Test L – Ordinary Chat Attachments
+
+Verify that the main chat supports:
+
+- Text.
+- Images.
+- Voice messages.
+- Small documents.
+
+Verify that the large-file transfer workflow is available only in the dedicated File Sharing section.
+
+Test M – Removed Features
+
+Verify that:
+
+- Group Voice Calling is completely removed.
+- Separate Walkie-Talkie Channels are completely removed.
+- Chat-based Walkie-Talkie remains available.
+- Group Text Chat remains available.
+- Individual Audio and Video Calling remain available.
+
+PART 14 – IMPLEMENTATION RULES
+
+1. Inspect the entire existing codebase before modifying it.
+2. Identify actual root causes instead of applying superficial fixes.
+3. Do not rebuild the application from scratch.
+4. Do not remove unrelated features.
+5. Protect shared audio components.
+6. Preserve existing working file-transfer infrastructure.
+7. Preserve the existing QR-based dedicated file-sharing workflow.
+8. Do not add multi-device simultaneous file sending in this update.
+9. Do not force Bluetooth when Wi-Fi Direct or Hotspot is the selected operational transport.
+10. Do not display false connection states.
+11. Do not silently bypass Android permission or system restrictions.
+12. Do not introduce unnecessary dependencies.
+13. Do not delete code before mapping its dependencies.
+14. Do not claim a feature is tested unless it has actually been tested.
+15. Keep the application stable, maintainable, and compatible with the existing Android architecture.
+
+PART 15 – REQUIRED WORKFLOW
+
+Follow this exact sequence.
+
+Phase 1: Full Codebase Audit
+
+Inspect all relevant modules, classes, services, screens, database structures, networking components, and audio systems.
+
+Phase 2: Root Cause Analysis
+
+Identify the actual cause of:
+
+- False Bluetooth Connected status.
+- Incorrect transport selection.
+- Wi-Fi Direct automatic connection failure.
+- Poor voice changer quality.
+- Screen lock behavior.
+- Missing exit confirmation.
+- Existing file-sharing limitations.
+
+Phase 3: Architecture and Dependency Map
+
+Document which components are:
+
+- Exclusive to removed features.
+- Shared with retained features.
+- Responsible for connection management.
+- Responsible for audio/video.
+- Responsible for ordinary chat attachments.
+- Responsible for dedicated file sharing.
+
+Phase 4: Implementation Plan
+
+Before deleting or refactoring shared components, create a safe implementation plan.
+
+Phase 5: Implementation
+
+Implement the connection fixes, voice changer improvements, screen-lock fix, exit confirmation, feature removals, and file-sharing separation.
+
+Phase 6: Cleanup
+
+Remove obsolete code and UI without damaging retained functionality.
+
+Phase 7: Build and Regression Testing
+
+Build the application and run all relevant automated and device tests.
+
+Phase 8: Final Review
+
+Verify that all requested changes are implemented and that unrelated functionality remains intact.
+
+PART 16 – FINAL DELIVERY REPORT
+
+Provide a detailed final report with:
+
+1. Root cause of each discovered problem.
+2. Technical solution implemented for each problem.
+3. Files inspected.
+4. Files modified.
+5. Files deleted.
+6. Connection Manager changes.
+7. Transport priority and fallback behavior.
+8. Bluetooth stale-state fix.
+9. Wi-Fi Direct automatic connection improvements.
+10. Voice changer algorithm and quality improvements.
+11. Screen lock and WakeLock changes.
+12. Exit confirmation implementation.
+13. Group voice calling removal.
+14. Standalone Walkie-Talkie channel removal.
+15. Shared audio components preserved.
+16. Main chat attachment changes.
+17. Dedicated QR-based file-sharing changes.
+18. Receiver acceptance and rejection workflow.
+19. Wi-Fi unavailable and fallback behavior.
+20. Database, permissions, and manifest changes.
+21. Build results.
+22. Automated test results.
+23. Emulator test results.
+24. Actual physical-device test results.
+25. Remaining bugs and unverified behavior.
+
+Clearly distinguish code inspection, automated tests, emulator tests, and real physical-device tests.
+
+FINAL PRODUCT REQUIREMENTS
+
+The updated NEAR TALK application must have:
+
+- Accurate Bluetooth connection status.
+- Reliable automatic transport discovery and connection.
+- Predictable Wi-Fi Direct, Hotspot, and Bluetooth selection.
+- Safe connection recovery.
+- A substantially improved and intelligible voice changer.
+- Normal Android screen-lock behavior.
+- A proper exit confirmation dialog.
+- No group voice calling.
+- No standalone Walkie-Talkie channel system.
+- Fully working individual audio calls.
+- Fully working individual video calls, including audio.
+- Fully working group text chat.
+- Fully working chat-based Walkie-Talkie.
+- Ordinary text, images, voice, and small documents in the main chat.
+- Dedicated QR-based large-file sharing in the separate File Sharing section.
+- Receiver-side transfer acceptance and rejection.
+- Reliable Wi-Fi Direct and Hotspot file transfers.
+- Supported Bluetooth fallback when appropriate.
+- Transfer recovery and integrity verification.
+
+MOST IMPORTANT: Do not solve one problem by breaking another working feature. Inspect first, map dependencies, implement carefully, and verify every retained feature. The final result must be a stable, complete, and professionally engineered NEAR TALK application.

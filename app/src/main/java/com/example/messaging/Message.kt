@@ -1,0 +1,61 @@
+package com.example.messaging
+
+import com.example.data.local.entities.MessageContentType
+import com.example.data.local.entities.MessageEntity
+import com.example.data.local.entities.MessageStatus
+
+data class Message(
+    val id: String,
+    val conversationId: String,
+    val senderId: String,
+    val receiverId: String,
+    val content: String,
+    val timestamp: Long,
+    val status: MessageStatus,
+    val sequenceNumber: Long,
+    val isOutgoing: Boolean,
+    val messageType: MessageContentType = MessageContentType.TEXT,
+    val mediaPath: String? = null,
+    val attachmentName: String? = null,
+    val attachmentSizeBytes: Long = 0L,
+    val attachmentMimeType: String? = null,
+    val mediaDurationMs: Long = 0L,
+    val replyToMessageId: String? = null,
+    val replyPreview: String? = null,
+    val reaction: String? = null,
+    val senderDisplayName: String? = null,
+    val expiresAt: Long? = null,
+    val isPinned: Boolean = false,
+    val isEdited: Boolean = false,
+    val isViewOnce: Boolean = false,
+    val isViewOnceOpened: Boolean = false,
+    val relayHops: Int = 0,
+)
+
+fun MessageEntity.toDomain(): Message = Message(
+    id = id,
+    conversationId = conversationId,
+    senderId = senderId,
+    receiverId = receiverId,
+    content = content,
+    timestamp = timestamp,
+    status = status,
+    sequenceNumber = sequenceNumber,
+    isOutgoing = isOutgoing,
+    messageType = messageType,
+    mediaPath = mediaPath,
+    attachmentName = attachmentName,
+    attachmentSizeBytes = attachmentSizeBytes,
+    attachmentMimeType = attachmentMimeType,
+    mediaDurationMs = mediaDurationMs,
+    replyToMessageId = replyToMessageId,
+    replyPreview = replyPreview,
+    reaction = reaction,
+    senderDisplayName = senderDisplayName,
+    expiresAt = expiresAt,
+    isPinned = isPinned,
+    isEdited = isEdited,
+    isViewOnce = isViewOnce,
+    isViewOnceOpened = isViewOnceOpened,
+    relayHops = relayHops,
+)

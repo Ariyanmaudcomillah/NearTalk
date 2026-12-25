@@ -1,0 +1,907 @@
+NEAR TALK – Complete Connection, File Sharing & Group Calling Stability Audit and Repair
+
+PROJECT OVERVIEW
+
+You are working on NEAR TALK, an Android-based nearby communication application.
+
+The application already contains several communication and networking systems, including:
+
+- Bluetooth communication
+- Wi-Fi Direct
+- Local Wi-Fi / Hotspot communication
+- QR-code-based device pairing
+- Nearby device discovery
+- File sharing and transfer management
+- Individual voice calls
+- Group voice calls
+- Audio streaming and session management
+
+The project already contains substantial implementations of these features. Your responsibility is to carefully inspect, debug, repair, and improve the existing architecture.
+
+IMPORTANT: There are TWO separate major problem areas that must be investigated and fixed.
+
+1. File Sharing and Connection Stability.
+2. Group Calling and Multi-Device Audio Communication.
+
+Do not focus on only one of them. Both are equally important.
+
+Do not unnecessarily rewrite the entire application. First understand the existing implementation, identify verified root causes, and make the smallest safe architectural changes necessary.
+
+---
+
+PART 1 — FILE SHARING AND CONNECTION STABILITY
+
+1. EXISTING PROBLEMS
+
+Problem A: Wi-Fi Direct Does Not Remain Stable
+
+Wi-Fi Direct sometimes establishes a connection successfully between two devices, but the connection does not remain stable.
+
+In some situations:
+
+- Two devices successfully connect through Wi-Fi Direct.
+- File transfer starts successfully.
+- After some time, the connection becomes disconnected.
+- The devices may need to reconnect before transferring files again.
+- In some cases, the connection appears to remain active only while an actual file transfer is taking place.
+
+There has also been an observation that Wi-Fi Direct connections may disconnect after approximately 3–4 hours.
+
+Do not assume that this is necessarily an Android Wi-Fi Direct limitation. Investigate the actual cause through application logs, socket lifecycle, Android callbacks, power management, and group lifecycle behavior.
+
+Problem B: Bluetooth Interferes With Wi-Fi-Based File Sharing
+
+Bluetooth is sometimes enabled on both devices.
+
+However, when Wi-Fi Direct is available, the application should prioritize Wi-Fi Direct for high-speed file transfers.
+
+The current behavior sometimes appears inconsistent:
+
+- Wi-Fi Direct may be available.
+- Bluetooth is also enabled.
+- The application may select Bluetooth instead of the available Wi-Fi connection.
+- The connection may fall back to Bluetooth unexpectedly.
+- The user cannot always predict which transport will be used.
+
+Implement a deterministic transport-selection policy.
+
+Required priority:
+
+1. Wi-Fi Direct — primary high-speed file transfer transport.
+2. Local Wi-Fi / Hotspot — alternative high-speed transport.
+3. Bluetooth — fallback transport when suitable Wi-Fi-based connections are unavailable.
+
+Bluetooth discovery and control communication must not unnecessarily replace or interrupt a healthy Wi-Fi-based file transfer.
+
+Do not switch transports merely because Bluetooth is enabled or because a temporary Wi-Fi signal fluctuation occurs.
+
+Before selecting a transport, verify that the actual data connection is usable.
+
+Problem C: Connecting a Third Device Disconnects an Existing Device
+
+Consider three Android devices:
+
+- Device A
+- Device B
+- Device C
+
+First:
+
+- A connects to B through Wi-Fi Direct.
+- The connection works successfully.
+- File sharing works between A and B.
+
+Then:
+
+- C attempts to connect to the existing Wi-Fi Direct network or group.
+- During this process, one of the previously connected devices may become disconnected.
+
+This is a serious multi-device connection problem.
+
+The application must not assume that every Android device can support an unlimited number of Wi-Fi Direct clients.
+
+Investigate:
+
+- Actual Wi-Fi Direct Group Owner status.
+- Current group membership.
+- Supported client capacity.
+- Android device and manufacturer restrictions.
+- Whether a new connection attempt triggers group recreation.
+- Whether an existing group is accidentally removed.
+- Whether the application incorrectly treats a new peer as a reason to disconnect an existing peer.
+
+Required solution:
+
+- Track the current Wi-Fi Direct group.
+- Track connected group members.
+- Maintain separate communication sessions for individual peers.
+- Do not remove or recreate an active group unnecessarily.
+- Do not disconnect A or B simply because C is discovered.
+- Check the actual available capacity before accepting another device.
+- If the existing Wi-Fi Direct group cannot accept another client, use an appropriate alternative connection method for that device rather than destroying healthy connections.
+
+The application-level peer limit must never be treated as proof of the hardware's actual Wi-Fi Direct capacity.
+
+Problem D: QR Pairing Does Not Follow a Consistent Connection Strategy
+
+The application already has a QR-based pairing and file-sharing workflow.
+
+When a user scans another device's QR code, the application should establish the appropriate connection automatically.
+
+However, the existing implementation appears to try an already-discovered Wi-Fi LAN peer first and then Bluetooth. Wi-Fi Direct is handled separately through its own discovery/watchdog mechanism.
+
+This creates an inconsistent connection-selection process.
+
+Required improvement:
+
+Create a unified QR pairing and connection workflow.
+
+After scanning a QR code:
+
+1. Validate the device identity.
+2. Check whether the device is already connected.
+3. Check whether a healthy Wi-Fi Direct group already exists.
+4. If appropriate, connect through the existing Wi-Fi Direct group.
+5. If no usable Wi-Fi Direct connection exists, attempt Wi-Fi Direct discovery and connection.
+6. Verify the actual data connection using a successful TCP handshake.
+7. If Wi-Fi Direct is unavailable or unsuitable, try Local Wi-Fi / Hotspot.
+8. If neither Wi-Fi-based method is available, use Bluetooth as the fallback.
+
+Do not blindly force Wi-Fi Direct when the device cannot support the required connection.
+
+Preserve the existing QR pairing experience and device identity/trust system.
+
+---
+
+2. REQUIRED UNIFIED CONNECTION ARCHITECTURE
+
+Create or improve a central connection-management architecture.
+
+The application should not have multiple independent systems making conflicting transport decisions.
+
+The central connection manager should coordinate:
+
+- QR pairing.
+- Bluetooth discovery.
+- Wi-Fi Direct discovery.
+- Wi-Fi Direct group management.
+- Local Wi-Fi / Hotspot management.
+- Transport selection.
+- TCP connection establishment.
+- Connection health monitoring.
+- Reconnection and recovery.
+- Per-device connection state.
+
+The connection manager must maintain a clear distinction between:
+
+1. A device being discovered.
+2. A device being paired or trusted.
+3. A Wi-Fi Direct group being established.
+4. A peer being connected to the group.
+5. A TCP data connection being established.
+6. A file transfer session being active.
+
+These are different states and must not be treated as equivalent.
+
+Connection Health Monitoring
+
+Implement reliable connection monitoring.
+
+Track:
+
+- Last successful communication time.
+- TCP socket state.
+- Peer heartbeat status.
+- Wi-Fi Direct group state.
+- Group Owner address.
+- Connected group members.
+- Current transport.
+- Reconnection attempts.
+- Connection failure reasons.
+
+Avoid aggressive reconnection loops.
+
+A healthy active transfer must not be interrupted by unnecessary discovery or transport switching.
+
+Recovery Strategy
+
+If an active Wi-Fi Direct connection fails:
+
+1. Verify whether the Wi-Fi Direct group still exists.
+2. Attempt to restore the TCP connection without unnecessarily recreating the group.
+3. If the group is genuinely unavailable, attempt Wi-Fi Direct reconnection.
+4. If Wi-Fi Direct cannot be restored, try Local Wi-Fi / Hotspot.
+5. If no suitable Wi-Fi-based connection is available, use Bluetooth.
+
+The recovery system must preserve the existing file-transfer session whenever possible.
+
+---
+
+3. PRESERVE AND IMPROVE THE EXISTING FILE TRANSFER ENGINE
+
+The project already has a Fast Share system.
+
+Inspect the existing FastShareManager and FastShareOrchestrator before making changes.
+
+Preserve existing functionality, including:
+
+- Transfer queue.
+- Chunk-based file transfer.
+- Transfer progress.
+- Pause and resume.
+- Retry and recovery.
+- SHA-256 integrity verification.
+- Encryption.
+- Transfer history.
+- Cancellation.
+- Large-file support.
+
+Do not replace the existing transfer engine with an unrelated implementation unless a verified architectural defect makes it necessary.
+
+Reliable Transfer Recovery
+
+If a connection drops during a transfer:
+
+- Preserve the transfer ID.
+- Preserve the completed chunk information.
+- Reconnect using the best available transport.
+- Resume from the correct chunk.
+- Avoid retransmitting already completed chunks unnecessarily.
+- Prevent duplicate file data.
+- Verify the final file integrity.
+- Mark the transfer as completed only after successful verification.
+
+The same transfer must not accidentally restart as an unrelated new transfer.
+
+---
+
+4. LONG-DURATION CONNECTION INVESTIGATION
+
+Investigate why a Wi-Fi Direct connection may disconnect after approximately 3–4 hours.
+
+Do not simply increase a timeout value or disable all connection monitoring.
+
+Investigate:
+
+- Android Doze and battery optimization.
+- Background execution restrictions.
+- Wi-Fi power management.
+- Wi-Fi Direct group removal events.
+- Socket timeout behavior.
+- TCP keepalive and heartbeat logic.
+- Application lifecycle.
+- Network callback behavior.
+- Device manufacturer-specific restrictions.
+- Whether the application accidentally closes an active connection.
+
+Add structured logs with timestamps and device IDs.
+
+Recommended event names:
+
+- P2P_GROUP_CREATED
+- P2P_GROUP_REMOVED
+- P2P_CLIENT_JOINED
+- P2P_CLIENT_LEFT
+- TCP_CONNECTED
+- TCP_DISCONNECTED
+- SOCKET_TIMEOUT
+- HEARTBEAT_TIMEOUT
+- TRANSPORT_SELECTED
+- TRANSPORT_CHANGED
+- RECONNECT_STARTED
+- RECONNECT_SUCCEEDED
+- RECONNECT_FAILED
+- FILE_TRANSFER_RESUMED
+
+---
+
+PART 2 — GROUP CALLING AND THREE-DEVICE COMMUNICATION PROBLEMS
+
+1. ACTUAL PROBLEMS OBSERVED DURING TESTING
+
+The application has a group calling feature, but testing with three Android devices has revealed serious problems.
+
+For clarity, consider:
+
+- Device A
+- Device B
+- Device C
+
+These are three separate physical Android phones running NEAR TALK.
+
+Test Scenario 1: Device A Starts a Group Call
+
+1. Device A initiates a group call to devices B and C.
+2. Both B and C receive the incoming call.
+3. Both devices answer the call.
+4. The group call appears to start.
+5. However, nobody can hear the other participants.
+6. After a few seconds, the calls automatically disconnect.
+
+This indicates that the problem may involve one or more of the following:
+
+- Group call signaling.
+- Participant session initialization.
+- Audio capture.
+- Audio transmission.
+- Audio packet routing.
+- Audio playback.
+- Group session state.
+- Timeout or termination handling.
+
+Do not assume that the issue is only related to the microphone or speaker.
+
+Trace the complete audio path from the initiating device to every participant.
+
+Test Scenario 2: Device B Starts a Group Call
+
+1. Device B initiates a group call involving devices A and C.
+2. Device A receives the call and correctly displays B's name.
+3. Device C also receives a call.
+4. However, device C incorrectly displays A's name instead of B's name.
+5. The calls eventually disconnect together.
+6. After the disconnection, device B unexpectedly receives another incoming call that appears to come from device C.
+7. However, device C does not show that it initiated any outgoing call.
+
+This is a serious signaling and call-state synchronization problem.
+
+The application must never create an unexpected callback or display the wrong caller identity.
+
+Investigate the complete signaling flow and determine exactly why these events occur.
+
+---
+
+2. REQUIRED GROUP CALLING ARCHITECTURE
+
+Group calling must use a consistent and reliable group-session model.
+
+A group call should not behave like several unrelated one-to-one calls that accidentally interfere with one another.
+
+Implement or repair a proper group-call session architecture.
+
+A. Unique Group Call Identity
+
+Every group call must have:
+
+- One unique Group ID.
+- One unique Call ID or a clearly defined group-call identifier.
+- A verified initiating device ID.
+- A participant list.
+- Individual participant connection states.
+- A consistent session lifecycle.
+
+All participants must receive and recognize the same group-call identity.
+
+Do not confuse:
+
+- Caller device ID.
+- Receiver device ID.
+- Group ID.
+- Individual peer ID.
+- Call ID.
+- Audio session ID.
+
+These identifiers must have clear meanings and must be used consistently.
+
+B. Correct Caller Identity
+
+The initiating device must be displayed as the caller on every receiving device.
+
+Example:
+
+If B starts a group call to A and C:
+
+- A must display B as the caller.
+- C must display B as the caller.
+- Neither device should display the wrong participant's name.
+
+The displayed caller name must come from the verified initiating device identity, not from an intermediate relay device or an incorrectly mapped peer.
+
+Check every signaling message for:
+
+- senderDeviceId
+- initiatorDeviceId
+- receiverDeviceId
+- groupId
+- callId
+- participantId
+
+Correct any incorrect mapping.
+
+C. Correct Incoming and Outgoing Call Direction
+
+The unexpected callback behavior must be investigated.
+
+A device receiving a group-call termination or participant update must not interpret that message as a new incoming call.
+
+Ensure that:
+
+- Incoming call events are handled only as incoming calls.
+- Outgoing call events are handled only as outgoing calls.
+- Call termination messages cannot create new calls.
+- Old signaling messages cannot reopen a completed session.
+- Duplicate events are ignored safely.
+- A participant leaving a group does not generate a fake outgoing call.
+- A stale callback or retry cannot create a new call accidentally.
+
+Use explicit signaling event types and validate their associated Call ID and Group ID.
+
+D. Independent Participant State
+
+Consider a group with A, B, and C.
+
+Each participant must have an independent connection state.
+
+For example:
+
+- A is connected.
+- B is connected.
+- C temporarily loses connection.
+
+The application must not automatically destroy the entire group session merely because C disconnects.
+
+The group should remain active for A and B if they still have a valid session and the group-call policy allows it.
+
+Similarly:
+
+- One participant rejecting a call must not reject the entire group.
+- One participant disconnecting must not terminate everyone else's call.
+- One participant reconnecting must not create a duplicate participant.
+- The group session should end only when the appropriate group-level termination condition is met.
+
+Use a centralized group-session state manager.
+
+---
+
+3. GROUP AUDIO TRANSMISSION AND PLAYBACK
+
+The most important audio problem is that participants answer the call but cannot hear one another.
+
+Investigate the entire audio pipeline.
+
+Audio Capture
+
+Verify:
+
+- Microphone permission.
+- AudioRecord initialization.
+- Audio source configuration.
+- Sample rate.
+- Channel configuration.
+- PCM format.
+- Buffer size.
+- Recording thread lifecycle.
+- Whether multiple audio recorders are accidentally started.
+- Whether the recorder stops unexpectedly after call acceptance.
+
+Audio Encoding and Transmission
+
+Inspect:
+
+- Opus encoder initialization.
+- Audio frame generation.
+- Packet serialization.
+- Packet destination.
+- Group ID and Call ID association.
+- Packet sequence numbers.
+- Participant routing.
+- Packet loss.
+- Network transport selection.
+- UDP/TCP behavior where applicable.
+
+Make sure audio packets are actually transmitted to the intended group participants.
+
+Audio Reception and Playback
+
+Inspect:
+
+- Incoming audio packet handling.
+- Participant identification.
+- Decoder initialization.
+- Opus decoding.
+- Jitter buffer behavior.
+- AudioTrack initialization.
+- Playback thread lifecycle.
+- Audio routing.
+- Speakerphone configuration.
+- Whether packets are discarded because of incorrect Call ID or Group ID matching.
+
+A successful call connection must not be considered proof that the audio stream is working.
+
+Group Audio Routing
+
+Verify that every participant can receive audio from the other active participants according to the chosen group-call architecture.
+
+For three devices:
+
+- A must be able to hear B and C.
+- B must be able to hear A and C.
+- C must be able to hear A and B.
+
+If the existing implementation uses a mesh or relay-based topology, inspect its routing logic carefully.
+
+Do not assume that a participant can receive group audio simply because it can receive the initial call invitation.
+
+Avoid duplicate audio packets, audio loops, and repeated relaying of the same packet.
+
+---
+
+4. GROUP CALL LIFECYCLE AND TIMEOUT MANAGEMENT
+
+Investigate why the group calls disconnect after a few seconds.
+
+Check:
+
+- Call acceptance handling.
+- Group session activation.
+- Participant registration.
+- Heartbeat and timeout logic.
+- Network loss detection.
+- Audio engine initialization failures.
+- Session state synchronization.
+- Duplicate termination messages.
+- Cancellation of background jobs.
+- Coroutine lifecycle.
+- Application lifecycle changes.
+
+Do not solve this by blindly increasing every timeout.
+
+A timeout should occur only when the relevant condition is genuinely met.
+
+An active group call with valid participants and a functioning network should not terminate unexpectedly.
+
+---
+
+5. PRESERVE INDIVIDUAL CALLING
+
+The existing one-to-one voice calling feature must continue working.
+
+Do not damage individual calls while repairing group calls.
+
+Inspect whether individual CallManager sessions and GroupAudioEngine sessions share resources or state incorrectly.
+
+Pay particular attention to:
+
+- AudioRecord ownership.
+- AudioTrack ownership.
+- AudioSessionManager.
+- Audio focus.
+- Microphone lifecycle.
+- Speaker routing.
+- Call termination.
+- Shared coroutine scopes.
+- Concurrent session conflicts.
+
+If group calls and individual calls share audio resources, implement proper session ownership and lifecycle coordination.
+
+Do not allow an individual call's termination event to terminate an unrelated group call, or vice versa.
+
+---
+
+PART 3 — REQUIRED SOURCE CODE INVESTIGATION
+
+Before changing anything, inspect the existing project structure and trace the actual implementation.
+
+File Sharing and Connection Files
+
+Inspect relevant files, including:
+
+- ConnectionManager.kt
+- WifiDirectManager.kt
+- WifiLanTransportManager.kt
+- BluetoothTransport.kt
+- ConnectionState.kt
+- FastShareManager.kt
+- FastShareOrchestrator.kt
+- QrPairingUtils.kt
+- Relevant connection and transfer repositories
+- AndroidManifest.xml
+- Relevant permissions and background execution configuration
+
+Group Calling and Audio Files
+
+Inspect relevant files, including:
+
+- CallManager.kt
+- GroupAudioEngine.kt
+- AudioEngine.kt
+- AudioRecorder.kt
+- AudioPlayer.kt
+- AudioSessionManager.kt
+- AudioPacket.kt
+- OpusEncoder.kt
+- OpusDecoder.kt
+- JitterBuffer.kt
+- Relevant signaling and messaging handlers
+- Relevant call state models
+- Relevant repositories and ViewModels
+
+Follow the actual event flow across classes.
+
+Do not inspect only the file names and make assumptions.
+
+Trace the actual function calls, state transitions, callbacks, network messages, and coroutine lifecycles.
+
+Important Investigation Rules
+
+1. Do not assume the root cause before examining the code.
+2. Do not make random changes to unrelated files.
+3. Do not replace existing systems without a verified reason.
+4. Do not remove existing features to hide errors.
+5. Do not introduce duplicate connection managers or duplicate call managers.
+6. Preserve existing device identity and QR pairing behavior.
+7. Preserve existing file-transfer functionality.
+8. Preserve existing one-to-one calling.
+9. Do not claim a problem is fixed without testing the relevant scenario.
+10. Clearly distinguish verified code defects from possible Android device limitations.
+
+---
+
+PART 4 — IMPLEMENTATION STRATEGY
+
+Work in the following stages.
+
+Stage 1: Full Audit
+
+- Map the existing file-sharing connection flow.
+- Map the existing group-call signaling flow.
+- Map the audio transmission and reception pipeline.
+- Identify conflicting state management.
+- Identify duplicate event handling.
+- Identify incorrect peer and participant mappings.
+- Identify possible resource lifecycle conflicts.
+
+Prepare a concise list of verified root causes before implementing major changes.
+
+Stage 2: Repair File Sharing and Connection Management
+
+- Implement consistent transport selection.
+- Make Wi-Fi Direct the preferred high-speed transport.
+- Keep Local Wi-Fi / Hotspot as an alternative.
+- Keep Bluetooth as a fallback.
+- Improve QR-based connection establishment.
+- Protect existing Wi-Fi Direct groups.
+- Track group membership.
+- Maintain independent peer sessions.
+- Improve connection health monitoring.
+- Implement safe reconnection and transfer recovery.
+
+Stage 3: Repair Group Calling
+
+- Correct caller identity mapping.
+- Correct sender and receiver identification.
+- Stabilize Group ID and Call ID handling.
+- Repair incoming and outgoing call event processing.
+- Prevent unexpected callback creation.
+- Fix group participant state synchronization.
+- Fix audio capture, transmission, reception, decoding, and playback.
+- Repair group audio routing.
+- Fix incorrect timeout and termination behavior.
+- Prevent one participant's failure from unnecessarily terminating the entire group.
+
+Stage 4: Integration and Regression Testing
+
+Ensure that the two systems do not interfere with each other.
+
+For example:
+
+- File transfer must not unexpectedly interrupt a group call.
+- Group-call audio initialization must not accidentally close an unrelated data connection.
+- Bluetooth discovery must not replace a healthy Wi-Fi file transfer.
+- Group-call termination must not affect file-sharing sessions.
+- Reconnection must not create duplicate peers or duplicate calls.
+
+Use appropriate resource and lifecycle coordination.
+
+---
+
+PART 5 — REQUIRED TEST SCENARIOS
+
+Do not consider the work complete without testing the following scenarios.
+
+FILE SHARING TESTS
+
+Test FS-1: Two-Device Wi-Fi Direct
+
+- A and B scan each other's QR codes.
+- Wi-Fi Direct is selected when available and suitable.
+- TCP connection is verified.
+- A sends a large file to B.
+- The transfer completes successfully.
+
+Test FS-2: Bluetooth Is Enabled
+
+- Bluetooth is enabled on both devices.
+- Wi-Fi Direct is available.
+- The application still selects Wi-Fi Direct for file transfer.
+- Bluetooth discovery does not interrupt the transfer.
+
+Test FS-3: Three-Device Connection
+
+- A connects to B.
+- C attempts to connect.
+- Existing A-B communication remains stable.
+- The application checks actual Wi-Fi Direct capacity.
+- C joins the same group only if supported.
+- Otherwise, C uses an appropriate alternative transport.
+- Existing connections are not unnecessarily removed.
+
+Test FS-4: Interrupted Transfer
+
+- A starts transferring a large file to B.
+- The connection is interrupted.
+- The application detects the failure.
+- The transfer resumes from the correct point.
+- The final file passes integrity verification.
+
+Test FS-5: Long-Duration Stability
+
+- Keep two devices connected for several hours.
+- Monitor group state and TCP connection health.
+- Check whether the connection is lost.
+- If it is lost, record the exact reason and verify recovery behavior.
+
+Do not claim guaranteed multi-hour connectivity across all Android devices without real-device testing.
+
+GROUP CALLING TESTS
+
+Test GC-1: A Initiates a Group Call
+
+- A starts a group call with B and C.
+- B receives the call.
+- C receives the call.
+- Both answer.
+- A, B, and C can hear one another.
+- The group call remains active without unexpected termination.
+
+Test GC-2: B Initiates a Group Call
+
+- B starts a group call with A and C.
+- A displays B's correct caller name.
+- C also displays B's correct caller name.
+- No participant displays an incorrect caller identity.
+- No unexpected callback occurs.
+- The call remains stable.
+
+Test GC-3: One Participant Disconnects
+
+- A, B, and C join a group call.
+- C temporarily disconnects.
+- A and B remain connected if their sessions are healthy.
+- The group state updates correctly.
+- C can rejoin safely if supported.
+- No duplicate participant or duplicate audio stream is created.
+
+Test GC-4: Participant Rejects the Call
+
+- A initiates a group call.
+- B accepts.
+- C rejects.
+- B's active call must not be terminated merely because C rejected.
+
+Test GC-5: Group Call Termination
+
+- A, B, and C join a group call.
+- One participant leaves.
+- Remaining participants receive the correct participant update.
+- The application does not create a fake incoming call.
+- The group ends only according to the correct termination policy.
+
+Test GC-6: Individual Call Regression
+
+- Test a normal one-to-one call between A and B.
+- Verify correct caller identity.
+- Verify two-way audio.
+- Verify normal call termination.
+- Confirm that group-call repairs have not broken individual calls.
+
+---
+
+PART 6 — LOGGING AND DEBUGGING REQUIREMENTS
+
+Add structured diagnostic logging for both systems.
+
+Connection and File Transfer Events
+
+Log:
+
+- Device discovery.
+- QR pairing.
+- Transport selection.
+- Wi-Fi Direct group creation and removal.
+- Group membership changes.
+- TCP connection establishment.
+- Socket closure.
+- Heartbeat failures.
+- Reconnection attempts.
+- Transfer start and completion.
+- Transfer interruption and resume.
+
+Group Call Events
+
+Log:
+
+- GROUP_CALL_CREATED
+- GROUP_CALL_INVITATION_SENT
+- GROUP_CALL_INVITATION_RECEIVED
+- GROUP_CALL_ACCEPTED
+- GROUP_CALL_REJECTED
+- PARTICIPANT_JOINED
+- PARTICIPANT_LEFT
+- GROUP_SESSION_STARTED
+- GROUP_SESSION_ENDED
+- AUDIO_RECORD_STARTED
+- AUDIO_RECORD_FAILED
+- AUDIO_PACKET_SENT
+- AUDIO_PACKET_RECEIVED
+- AUDIO_DECODE_FAILED
+- AUDIO_PLAYBACK_STARTED
+- AUDIO_PLAYBACK_FAILED
+- CALL_TIMEOUT
+- CALL_TERMINATED
+- DUPLICATE_EVENT_IGNORED
+- INVALID_CALL_ID
+- INVALID_GROUP_ID
+- CALLER_ID_MISMATCH
+
+Logs should include timestamps, relevant device IDs, Call ID, Group ID, participant identity, and failure reasons.
+
+Do not log private audio content, passwords, encryption keys, or sensitive personal information.
+
+---
+
+PART 7 — FINAL QUALITY REQUIREMENTS
+
+The final implementation must satisfy these requirements:
+
+1. Stable Wi-Fi Direct-based file sharing when the devices support it.
+2. Predictable transport priority.
+3. Safe Local Wi-Fi / Hotspot fallback.
+4. Bluetooth fallback without unnecessary interference.
+5. Reliable QR-based pairing.
+6. Safe multi-device connection handling.
+7. No unnecessary removal of active Wi-Fi Direct groups.
+8. Reliable file transfer recovery.
+9. Correct group-call caller identity.
+10. Correct incoming and outgoing call direction.
+11. No unexpected callbacks.
+12. Functional two-way group audio.
+13. Independent participant state management.
+14. Stable group-call lifecycle.
+15. No regression in one-to-one calling.
+16. No interference between file sharing and calling.
+17. Useful diagnostics for future debugging.
+
+BUILD AND VERIFICATION
+
+After implementing the changes:
+
+- Build the Android project.
+- Fix compilation errors.
+- Fix relevant lint or runtime issues where practical.
+- Run available automated tests.
+- Test on multiple physical Android devices.
+- Test different Android versions and manufacturer implementations where possible.
+
+A successful build does not prove that Wi-Fi Direct, multi-device networking, or group audio works correctly.
+
+Report which scenarios were actually tested on physical devices and which remain unverified.
+
+FINAL REPORT REQUIRED
+
+When the work is complete, provide:
+
+1. The verified root cause of each file-sharing problem.
+2. The verified root cause of each group-calling problem.
+3. The exact files modified.
+4. The architectural changes made.
+5. The behavior that was preserved.
+6. Build and test results.
+7. Any remaining Android hardware or manufacturer-specific limitations.
+8. Any unresolved issues requiring additional physical-device testing.
+
+MOST IMPORTANT INSTRUCTION:
+
+Do not merely make the application appear connected. Make sure that the underlying connection, signaling, file-transfer, and audio communication systems actually work.
+
+The goal is to make NEAR TALK reliable in real-world multi-device usage, with stable file sharing and properly functioning group calls, while preserving the existing application architecture and features wherever possible.

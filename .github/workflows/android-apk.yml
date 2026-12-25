@@ -1,0 +1,112 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "APK variant to build"
+        required: false
+        default: "both"
+        type: choice
+        options:
+          - compact
+          - debug
+          - both
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Build NEAR TALK APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Ensure Gradle wrapper is executable
+        run: chmod +x gradlew
+
+      - name: Prepare signing keystore for debug/compact APK
+        run: |
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              base64 -d debug.keystore.base64 > debug.keystore
+              echo "Restored debug.keystore from debug.keystore.base64"
+            else
+              keytool -genkeypair -v \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+              echo "Generated fresh debug.keystore"
+            fi
+          fi
+
+      - name: Prepare .env from template if missing
+        run: |
+          if [ ! -f .env ] && [ -f .env.example ]; then
+            cp .env.example .env
+          fi
+
+      - name: Build Compact (R8 Obfuscated) APK
+        if: github.event_name != 'workflow_dispatch' || inputs.variant == 'compact' || inputs.variant == 'both'
+        run: ./gradlew :app:assembleCompact -x lintVitalAnalyzeCompact -x lintVitalReportCompact --stacktrace
+
+      - name: Build Debug APK
+        if: github.event_name != 'workflow_dispatch' || inputs.variant == 'debug' || inputs.variant == 'both'
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Collect output APKs
+        run: |
+          mkdir -p dist
+          if [ -f app/build/outputs/apk/compact/app-compact.apk ]; then
+            cp app/build/outputs/apk/compact/app-compact.apk dist/NEAR_TALK-compact.apk
+          fi
+          if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
+            cp app/build/outputs/apk/debug/app-debug.apk dist/NEAR_TALK-debug.apk
+          fi
+          ls -lh dist/
+
+      - name: Upload Compact APK artifact
+        if: github.event_name != 'workflow_dispatch' || inputs.variant == 'compact' || inputs.variant == 'both'
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEAR-TALK-Compact-APK
+          path: dist/NEAR_TALK-compact.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Debug APK artifact
+        if: github.event_name != 'workflow_dispatch' || inputs.variant == 'debug' || inputs.variant == 'both'
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEAR-TALK-Debug-APK
+          path: dist/NEAR_TALK-debug.apk
+          if-no-files-found: error
+          retention-days: 30

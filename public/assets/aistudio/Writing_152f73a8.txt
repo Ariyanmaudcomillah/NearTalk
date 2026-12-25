@@ -1,0 +1,136 @@
+NEAR TALK – SHAREit Equivalent Native File Transfer System
+
+মূল নির্দেশনা
+
+আমাদের বিদ্যমান NEAR TALK Android Application-এর মধ্যে SHAREit-এর মতো সম্পূর্ণ দ্রুত, Offline Peer-to-Peer File Sharing System তৈরি ও বাস্তবায়ন করো।
+
+বিশেষ নির্দেশনা: আমাদের অ্যাপ্লিকেশনে ইতিমধ্যে একটি File Sharing System রয়েছে। সেটি আগে সম্পূর্ণ পরীক্ষা ও বিশ্লেষণ করবে। এরপর বিদ্যমান সিস্টেমের অপ্রয়োজনীয় বা দুর্বল অংশগুলো উন্নত করে SHAREit-এর মতো কার্যকর প্রযুক্তিগত আর্কিটেকচারে রূপান্তর করবে। অপ্রয়োজনীয়ভাবে নতুন আলাদা সিস্টেম তৈরি করবে না এবং বিদ্যমান অ্যাপের অন্য ফিচার নষ্ট করবে না।
+
+1. SHAREit-এর প্রযুক্তিগত আর্কিটেকচার অনুসরণ করো
+
+SHAREit-এর মতো দ্রুত Offline File Transfer-এর জন্য নিম্নলিখিত প্রযুক্তিগুলো পরীক্ষা করে উপযুক্তভাবে বাস্তবায়ন করো:
+
+- Wi-Fi Direct (Wi-Fi P2P)
+- Android Wi-Fi P2P API ("WifiP2pManager")
+- Wi-Fi Hotspot / Local Wi-Fi Group
+- Wi-Fi Infrastructure Mode, যেখানে উপযুক্ত
+- Bluetooth Low Energy (BLE) Discovery
+- Android Bluetooth LE Advertising and Scanning
+- TCP/IP Socket Communication
+- TCP ServerSocket and Socket
+- UDP Discovery, যেখানে প্রয়োজন
+- Multithreaded File Transfer
+- Buffered Stream Transfer
+- Chunk-based File Transfer
+- Transfer Integrity Verification (SHA-256)
+
+গুরুত্বপূর্ণ: SHAREit-এর অভ্যন্তরীণ Proprietary Source Code বা গোপন প্রোটোকল জানা আছে এমন দাবি করবে না। বরং SHAREit-এর মতো একই ধরনের প্রযুক্তি ও কার্যপ্রণালি ব্যবহার করে সমমানের কার্যকর সিস্টেম তৈরি করবে।
+
+2. Device Discovery System
+
+- আশপাশের NEAR TALK ডিভাইস স্বয়ংক্রিয়ভাবে খুঁজে বের করবে।
+- Bluetooth LE Advertising এবং Scanning ব্যবহার করবে, যেখানে সমর্থিত।
+- ডিভাইসের নাম, পরিচয় ও উপলভ্যতার তথ্য দেখাবে।
+- একই ডিভাইস বারবার তালিকায় আসা বন্ধ করবে।
+- Disconnected Device স্বয়ংক্রিয়ভাবে তালিকা থেকে সরাবে।
+- Discovery দ্রুত এবং Battery Efficient হতে হবে।
+
+3. Connection System
+
+- Wi-Fi Direct ব্যবহার করে দুটি ডিভাইসের মধ্যে সরাসরি সংযোগ তৈরি করবে।
+- Android Wi-Fi P2P Group Owner এবং Client Role সঠিকভাবে পরিচালনা করবে।
+- প্রয়োজনে Wi-Fi Hotspot / Local Wi-Fi বিকল্প হিসেবে ব্যবহার করবে।
+- Android Version এবং Device Compatibility যাচাই করবে।
+- Connection Failure হলে স্বয়ংক্রিয়ভাবে উপযুক্ত বিকল্প চেষ্টা করবে।
+- Connection Status এবং Connection Timeout সঠিকভাবে পরিচালনা করবে।
+
+4. Pairing and Permission
+
+- প্রথমবার QR Code বা নিরাপদ Pairing-এর মাধ্যমে ডিভাইস যুক্ত করার ব্যবস্থা থাকবে।
+- পরিচিত ডিভাইস পুনরায় শনাক্ত করতে পারবে।
+- Android-এর Security Restriction অমান্য করে অনুমতিবিহীন সংযোগের চেষ্টা করবে না।
+- ব্যবহারকারীর অনুমোদন ও নিরাপত্তা বজায় রেখে দ্রুত Reconnection করবে।
+
+5. High-Speed File Transfer Engine
+
+SHAREit-এর মতো দ্রুত ফাইল আদান-প্রদানের ব্যবস্থা তৈরি করবে।
+
+- TCP Socket ভিত্তিক Transfer Engine।
+- Buffered InputStream এবং OutputStream।
+- Large File Support।
+- Chunk-based Transfer।
+- একসঙ্গে একাধিক ফাইল পাঠানোর ব্যবস্থা।
+- Multiple File Queue।
+- Transfer Speed Calculation।
+- Real-time Progress।
+- Pause / Resume / Cancel।
+- Connection Lost হলে Transfer Recovery।
+- File Size এবং SHA-256 Verification।
+- Duplicate File Handling।
+
+6. Supported File Types
+
+নিচের সব ধরনের ফাইল পাঠানো ও গ্রহণ করা যাবে:
+
+- Images
+- Videos
+- Audio
+- PDF
+- Documents
+- APK Files
+- ZIP / RAR
+- Other Files
+
+7. User Interface
+
+বিদ্যমান NEAR TALK ডিজাইন ও কালার সিস্টেম অক্ষুণ্ণ রেখে SHAREit-এর মতো ব্যবহারবান্ধব অভিজ্ঞতা তৈরি করবে।
+
+প্রয়োজনীয় Screen:
+
+1. Send
+2. Receive
+3. Nearby Devices
+4. Device Connecting
+5. File Selection
+6. Transfer Progress
+7. Transfer Completed
+8. Transfer History
+
+8. Performance and Compatibility
+
+- সর্বোচ্চ বাস্তবসম্মত Transfer Speed নিশ্চিত করবে।
+- Wi-Fi Direct সমর্থিত না হলে বিকল্প Local Wi-Fi পদ্ধতি ব্যবহার করবে।
+- বড় ফাইল পাঠানোর সময় অ্যাপ Crash করা যাবে না।
+- Background এবং Foreground Transfer-এর Android Lifecycle সঠিকভাবে পরিচালনা করবে।
+- প্রয়োজনীয় Android Permissions ও Runtime Permissions পরিচালনা করবে।
+- বিভিন্ন Android Version এবং বিভিন্ন নির্মাতার ফোনে পরীক্ষা করবে।
+
+9. অত্যন্ত গুরুত্বপূর্ণ বাস্তবায়ন নির্দেশনা
+
+কাজ শুরু করার আগে:
+
+1. বিদ্যমান NEAR TALK File Sharing-এর সম্পূর্ণ Source Code পরীক্ষা করো।
+2. বর্তমানে কোন প্রযুক্তি ব্যবহার হচ্ছে তা শনাক্ত করো।
+3. কোন অংশ রাখা, উন্নত করা বা প্রতিস্থাপন করা দরকার তা নির্ধারণ করো।
+4. Android Native Layer এবং বর্তমান App Architecture-এর মধ্যে Integration পরিকল্পনা করো।
+5. তারপর বাস্তবায়ন শুরু করো।
+
+কোনো Fake Transfer বা Simulation তৈরি করবে না। বাস্তবে দুটি Android ফোনের মধ্যে ফাইল পাঠিয়ে পরীক্ষা করতে হবে।
+
+শুধু UI তৈরি করে কাজ শেষ হয়েছে বলবে না।
+
+10. Final Acceptance Test
+
+নিচের পরীক্ষাগুলো সফল না হওয়া পর্যন্ত কাজ সম্পূর্ণ হয়েছে বলে গণ্য করবে না:
+
+- দুটি ফোন Bluetooth LE দিয়ে একে অপরকে খুঁজে পায়।
+- Wi-Fi Direct দিয়ে সংযোগ তৈরি হয়।
+- ইন্টারনেট ছাড়াই ফাইল আদান-প্রদান হয়।
+- বড় ফাইল সফলভাবে পাঠানো যায়।
+- একাধিক ফাইল একসঙ্গে Queue করে পাঠানো যায়।
+- Transfer Speed ও Progress সঠিকভাবে দেখায়।
+- সংযোগ বিচ্ছিন্ন হলে উপযুক্ত Recovery ব্যবস্থা কাজ করে।
+- প্রাপ্ত ফাইলের SHA-256 Hash মূল ফাইলের সঙ্গে মিলে যায়।
+- বিদ্যমান NEAR TALK-এর অন্যান্য ফিচার ঠিক থাকে।
+
+চূড়ান্ত লক্ষ্য: NEAR TALK-এর File Sharing System যেন ব্যবহারকারীর কাছে SHAREit-এর মতো দ্রুত, সহজ, নির্ভরযোগ্য এবং সম্পূর্ণ Offline File Transfer Experience প্রদান করে।

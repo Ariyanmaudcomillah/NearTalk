@@ -1,0 +1,27 @@
+<resources>
+    <string name="app_name">NEAR TALK</string>
+    <string name="company_name">NEAR</string>
+    <string name="from_company">from NEAR</string>
+    <string name="tagline_offline">Offline Wi-Fi &amp; Hotspot Voice &amp; Messaging</string>
+    <string name="welcome_title">Direct Wi-Fi Communication</string>
+    <string name="welcome_subtitle">Message, call, and share files over Hotspot, Wi-Fi Direct, and Same Wi-Fi. Zero internet, completely private.</string>
+    <string name="get_started">Get Started</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_chats">Chats</string>
+    <string name="nav_nearby">Nearby</string>
+    <string name="nav_calls">Calls</string>
+    <string name="nav_settings">Settings</string>
+    <string name="channel_calls_name">Voice Calls</string>
+    <string name="channel_calls_desc">Ongoing and incoming Wi-Fi voice calls</string>
+    <string name="channel_bluetooth_name">Nearby Connection</string>
+    <string name="channel_bluetooth_desc">Active Wi-Fi &amp; Hotspot peer connection status</string>
+    <string name="channel_messages_name">Offline Messages</string>
+    <string name="channel_messages_desc">New direct Wi-Fi message alerts</string>
+    <string name="error_bluetooth_unavailable">Wi-Fi hardware is not available on this device.</string>
+    <string name="error_bluetooth_disabled">Wi-Fi or Hotspot is turned off. Enable Wi-Fi or start Hotspot to connect.</string>
+    <string name="error_permission_denied">Required nearby Wi-Fi or microphone permissions were denied.</string>
+    <string name="error_connection_timeout">Connection timed out. Make sure the other device is nearby with NEAR TALK open.</string>
+    <string name="error_connection_rejected">Connection request was declined by the remote device.</string>
+    <string name="error_connection_lost">Wi-Fi connection lost. Messages are queued locally.</string>
+    <string name="error_audio_init">Could not initialize microphone or audio playback.</string>
+</resources>

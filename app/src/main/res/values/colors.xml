@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_teal">#008069</color>
+    <color name="brand_teal_dark">#006251</color>
+    <color name="pure_background">#FFFFFF</color>
+    <color name="surface_white">#FFFFFF</color>
+    <color name="mint_soft">#E7F8F3</color>
+    <color name="ink_primary">#111B21</color>
+    <color name="slate_secondary">#667781</color>
+    <color name="emerald_success">#00A884</color>
+    <color name="crimson_error">#DC4545</color>
+    <color name="splash_obsidian">#090E12</color>
+</resources>
