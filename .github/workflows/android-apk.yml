@@ -6,16 +6,6 @@ on:
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
-    inputs:
-      variant:
-        description: "APK variant to build"
-        required: false
-        default: "both"
-        type: choice
-        options:
-          - compact
-          - debug
-          - both
 
 permissions:
   contents: read
@@ -26,7 +16,7 @@ concurrency:
 
 jobs:
   build-apk:
-    name: Build NEAR TALK APK
+    name: Build NEAR TALK Compact APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -48,7 +38,7 @@ jobs:
       - name: Ensure Gradle wrapper is executable
         run: chmod +x gradlew
 
-      - name: Prepare signing keystore for debug/compact APK
+      - name: Prepare signing keystore for compact APK
         run: |
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ]; then
@@ -75,38 +65,18 @@ jobs:
           fi
 
       - name: Build Compact (R8 Obfuscated) APK
-        if: github.event_name != 'workflow_dispatch' || inputs.variant == 'compact' || inputs.variant == 'both'
         run: ./gradlew :app:assembleCompact -x lintVitalCompact -x lintVitalAnalyzeCompact -x lintVitalReportCompact --stacktrace
 
-      - name: Build Debug APK
-        if: github.event_name != 'workflow_dispatch' || inputs.variant == 'debug' || inputs.variant == 'both'
-        run: ./gradlew :app:assembleDebug --stacktrace
-
-      - name: Collect output APKs
+      - name: Collect output APK
         run: |
           mkdir -p dist
-          if [ -f app/build/outputs/apk/compact/app-compact.apk ]; then
-            cp app/build/outputs/apk/compact/app-compact.apk dist/NEAR_TALK-compact.apk
-          fi
-          if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
-            cp app/build/outputs/apk/debug/app-debug.apk dist/NEAR_TALK-debug.apk
-          fi
+          cp app/build/outputs/apk/compact/app-compact.apk dist/NEAR_TALK-compact.apk
           ls -lh dist/
 
       - name: Upload Compact APK artifact
-        if: github.event_name != 'workflow_dispatch' || inputs.variant == 'compact' || inputs.variant == 'both'
         uses: actions/upload-artifact@v4
         with:
           name: NEAR-TALK-Compact-APK
           path: dist/NEAR_TALK-compact.apk
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Upload Debug APK artifact
-        if: github.event_name != 'workflow_dispatch' || inputs.variant == 'debug' || inputs.variant == 'both'
-        uses: actions/upload-artifact@v4
-        with:
-          name: NEAR-TALK-Debug-APK
-          path: dist/NEAR_TALK-debug.apk
           if-no-files-found: error
           retention-days: 30

@@ -6,7 +6,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,7 +20,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.components.NearCompanyFooter
 import com.example.ui.theme.SplashObsidian
 import kotlinx.coroutines.delay
 
@@ -31,9 +35,11 @@ fun SplashScreen(
     val currentProfileLoaded by rememberUpdatedState(isProfileLoaded)
     val currentOnboardingCompleted by rememberUpdatedState(onboardingCompleted)
     val currentOnNavigateNext by rememberUpdatedState(onNavigateNext)
+    val alpha = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        delay(2000L)
+        alpha.animateTo(targetValue = 1f, animationSpec = tween(durationMillis = 450))
+        delay(1550L)
         while (!currentProfileLoaded) {
             delay(35L)
         }
@@ -46,13 +52,23 @@ fun SplashScreen(
             .background(SplashObsidian)
             .safeDrawingPadding()
             .testTag("splash_screen"),
-        contentAlignment = Alignment.Center,
     ) {
         Image(
             painter = painterResource(id = R.drawable.img_near_talk_logo),
-            contentDescription = "NEAR TALK from NEAR",
+            contentDescription = "NEAR TALK Logo",
             contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize(0.62f),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(96.dp)
+                .alpha(alpha.value),
+        )
+
+        NearCompanyFooter(
+            darkBackground = true,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 36.dp)
+                .alpha(alpha.value),
         )
     }
 }
