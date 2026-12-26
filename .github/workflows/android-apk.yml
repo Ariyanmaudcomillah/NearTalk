@@ -76,7 +76,7 @@ jobs:
 
       - name: Build Compact (R8 Obfuscated) APK
         if: github.event_name != 'workflow_dispatch' || inputs.variant == 'compact' || inputs.variant == 'both'
-        run: ./gradlew :app:assembleCompact -x lintVitalAnalyzeCompact -x lintVitalReportCompact --stacktrace
+        run: ./gradlew :app:assembleCompact -x lintVitalCompact -x lintVitalAnalyzeCompact -x lintVitalReportCompact --stacktrace
 
       - name: Build Debug APK
         if: github.event_name != 'workflow_dispatch' || inputs.variant == 'debug' || inputs.variant == 'both'
