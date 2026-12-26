@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "ZipForge"
+rootProject.name = "NEAR TALK"
 
 include(":app")

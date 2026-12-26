@@ -49,10 +49,10 @@ fun SplashScreen(
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            painter = painterResource(id = R.drawable.img_splash_banner),
+            painter = painterResource(id = R.drawable.img_near_talk_logo),
             contentDescription = "NEAR TALK from NEAR",
             contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize(0.62f),
         )
     }
 }

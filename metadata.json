@@ -1,6 +1,6 @@
 {
-  "name": "ZipForge",
-  "description": "Cloud Android APK builder that inspects exported Gradle project ZIP files, pushes them to your GitHub repository with an automated GitHub Actions workflow, monitors live build progress, and downloads ready-to-use APK artifacts.",
+  "name": "NEAR TALK",
+  "description": "Offline Wi-Fi, Hotspot, and Wi-Fi Direct voice, video, messaging, radar, and high-speed file sharing app.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
