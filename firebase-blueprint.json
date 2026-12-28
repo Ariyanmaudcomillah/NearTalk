@@ -1,0 +1,314 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Private online user account document with presence, expiry, and matching state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "gender": { "type": "string", "enum": ["male", "female", "unspecified"] },
+        "nickname": { "type": "string", "maxLength": 24 },
+        "ageVerified": { "type": "boolean" },
+        "accountStatus": { "type": "string", "enum": ["active", "restricted", "banned"] },
+        "authType": { "type": "string", "enum": ["account", "guest"] },
+        "anonymousAlias": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastSeen": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "activeChatId": { "type": "string", "maxLength": 128 },
+        "isSearching": { "type": "boolean" },
+        "warningCount": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "rulesAccepted": { "type": "boolean" }
+      },
+      "required": [
+        "userId",
+        "gender",
+        "ageVerified",
+        "accountStatus",
+        "authType",
+        "anonymousAlias",
+        "createdAt",
+        "lastSeen",
+        "activeChatId",
+        "isSearching",
+        "warningCount",
+        "rulesAccepted"
+      ]
+    },
+    "ChatHistory": {
+      "title": "ChatHistory",
+      "description": "Lightweight chat summary for logged-in accounts. Full transcripts remain on device.",
+      "type": "object",
+      "properties": {
+        "historyId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "partnerAlias": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "partnerUid": { "type": "string", "maxLength": 128 },
+        "partnerGender": { "type": "string", "enum": ["male", "female", "unspecified"] },
+        "mood": { "type": "string", "maxLength": 32 },
+        "lastSnippet": { "type": "string", "maxLength": 160 },
+        "messageCount": { "type": "integer", "minimum": 0, "maximum": 500 },
+        "durationSec": { "type": "integer", "minimum": 0, "maximum": 86400 },
+        "vibeTitle": { "type": "string", "maxLength": 80 },
+        "messages": { "type": "array", "maxItems": 150 },
+        "endedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "historyId",
+        "chatId",
+        "partnerAlias",
+        "mood",
+        "lastSnippet",
+        "messageCount",
+        "durationSec",
+        "vibeTitle",
+        "messages",
+        "endedAt"
+      ]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Zero-PII public directory entry for active logged-in accounts and live online counter.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "gender": { "type": "string", "enum": ["male", "female", "unspecified"] },
+        "accountStatus": { "type": "string", "enum": ["active", "restricted", "banned"] },
+        "lastSeen": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "gender",
+        "accountStatus",
+        "lastSeen"
+      ]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Friend request between two verified logged-in accounts.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fromName": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "fromGender": { "type": "string", "enum": ["male", "female", "unspecified"] },
+        "toName": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "toGender": { "type": "string", "enum": ["male", "female", "unspecified"] },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "requestId",
+        "fromUid",
+        "toUid",
+        "fromName",
+        "fromGender",
+        "toName",
+        "toGender",
+        "status",
+        "createdAt"
+      ]
+    },
+    "FriendEntry": {
+      "title": "FriendEntry",
+      "description": "Saved friend entry for a logged-in account.",
+      "type": "object",
+      "properties": {
+        "friendUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "gender": { "type": "string", "enum": ["male", "female", "unspecified"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["friendUid", "displayName", "gender", "createdAt"]
+    },
+    "WaitingQueueEntry": {
+      "title": "WaitingQueueEntry",
+      "description": "Global atomic matching queue entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "anonymousAlias": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "gender": { "type": "string", "enum": ["male", "female", "unspecified"] },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["waiting", "matched", "cancelled"] },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "anonymousAlias", "joinedAt", "status", "expiresAt"]
+    },
+    "OnlineChat": {
+      "title": "OnlineChat",
+      "description": "Active or ended 1-to-1 online chat room between two distinct users.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "participants": { "type": "array", "minItems": 2, "maxItems": 2 },
+        "participantAliases": { "type": "object" },
+        "participantGenders": { "type": "object" },
+        "typing": { "type": "object" },
+        "mood": { "type": "string", "maxLength": 32 },
+        "speedMode": { "type": "boolean" },
+        "icebreaker": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["active", "ended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "endedAt": { "type": "string", "format": "date-time" },
+        "endedBy": { "type": "string", "maxLength": 128 },
+        "seenBy": { "type": "object" },
+        "activeGame": { "type": "object" }
+      },
+      "required": [
+        "chatId",
+        "participants",
+        "participantAliases",
+        "typing",
+        "mood",
+        "speedMode",
+        "icebreaker",
+        "status",
+        "createdAt",
+        "lastMessageAt",
+        "expiresAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Text-only chat message inside an active chat room.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderAlias": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "moderationStatus": { "type": "string", "enum": ["clean", "flagged"] },
+        "whisper": { "type": "boolean" },
+        "whisperExpired": { "type": "boolean" },
+        "editedAt": { "type": "string", "format": "date-time" },
+        "reactions": { "type": "object" },
+        "replyTo": { "type": "object" }
+      },
+      "required": [
+        "senderId",
+        "senderAlias",
+        "text",
+        "timestamp",
+        "moderationStatus"
+      ]
+    },
+    "CallSignal": {
+      "title": "CallSignal",
+      "description": "Immutable WebRTC audio signaling packet (offer, answer, or ICE candidate).",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["offer", "answer", "ice"] },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "payload": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "senderId", "payload", "createdAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "User-submitted safety report against another user.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reportedUserId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reason": {
+          "type": "string",
+          "enum": ["harassment", "spam", "inappropriate_content", "contact_sharing", "other"]
+        },
+        "details": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "reviewed", "resolved", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "reporterId",
+        "reportedUserId",
+        "chatId",
+        "reason",
+        "details",
+        "status",
+        "createdAt"
+      ]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "Blocklist entry owned by a user.",
+      "type": "object",
+      "properties": {
+        "blockedUserId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["blockedUserId", "createdAt"]
+    },
+    "ModerationEvent": {
+      "title": "ModerationEvent",
+      "description": "Audit log for moderation blocks, spam warnings, restrictions, or filed reports.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "chatId": { "type": "string", "maxLength": 128 },
+        "type": {
+          "type": "string",
+          "enum": ["contact_blocked", "spam_warning", "restriction", "report_filed"]
+        },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "chatId", "type", "reason", "createdAt"]
+    },
+    "AppSetting": {
+      "title": "AppSetting",
+      "description": "Global online mode operational limits managed by verified admins.",
+      "type": "object",
+      "properties": {
+        "retentionHours": { "type": "integer", "minimum": 1, "maximum": 720 },
+        "maxMessageLength": { "type": "integer", "minimum": 100, "maximum": 1000 },
+        "queueExpiryMinutes": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "rateLimitPerMinute": { "type": "integer", "minimum": 5, "maximum": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "retentionHours",
+        "maxMessageLength",
+        "queueExpiryMinutes",
+        "rateLimitPerMinute",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Server-provisioned admin marker document. Never client-writable.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/User" }, "description": "User accounts" },
+    "/users/{userId}/history/{historyId}": { "schema": { "$ref": "#/entities/ChatHistory" }, "description": "User lightweight chat history" },
+    "/publicProfiles/{userId}": { "schema": { "$ref": "#/entities/PublicProfile" }, "description": "Zero-PII directory & presence" },
+    "/friendRequests/{requestId}": { "schema": { "$ref": "#/entities/FriendRequest" }, "description": "Friend requests" },
+    "/friends/{userId}/list/{friendUid}": { "schema": { "$ref": "#/entities/FriendEntry" }, "description": "Saved friends list" },
+    "/waitingQueue/{userId}": { "schema": { "$ref": "#/entities/WaitingQueueEntry" }, "description": "Atomic matching queue" },
+    "/chats/{chatId}": { "schema": { "$ref": "#/entities/OnlineChat" }, "description": "Online 1-to-1 chats" },
+    "/chats/{chatId}/messages/{messageId}": { "schema": { "$ref": "#/entities/ChatMessage" }, "description": "Chat messages" },
+    "/chats/{chatId}/callSignals/{signalId}": { "schema": { "$ref": "#/entities/CallSignal" }, "description": "WebRTC audio signals" },
+    "/reports/{reportId}": { "schema": { "$ref": "#/entities/Report" }, "description": "Safety reports" },
+    "/blocks/{userId}/blockedUsers/{blockedUserId}": { "schema": { "$ref": "#/entities/BlockedUser" }, "description": "User blocklists" },
+    "/moderationEvents/{eventId}": { "schema": { "$ref": "#/entities/ModerationEvent" }, "description": "Moderation audit logs" },
+    "/settings/{settingId}": { "schema": { "$ref": "#/entities/AppSetting" }, "description": "Global online settings" },
+    "/admins/{adminId}": { "schema": { "$ref": "#/entities/AdminRole" }, "description": "Admin role docs" }
+  }
+}

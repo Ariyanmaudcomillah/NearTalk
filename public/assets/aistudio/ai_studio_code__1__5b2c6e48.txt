@@ -1,0 +1,153 @@
+Near Talk is an existing Android native app for offline nearby communication over WiFi / Hotspot. Keep the entire existing offline nearby system completely unchanged, and add a complete **Online Mode** alongside it with the exact system behavior, database schema, security rules, and admin panel described below.
+
+================================================================
+1. FIREBASE PROJECT & DATABASE TO REUSE (EXACT SAME)
+================================================================
+Connect the Online Mode to the **exact same Firebase project and Firestore database** already used by our previous app:
+- Firebase Account / Admin Email: `armanhatiya24@gmail.com` (verified via Google Sign-In)
+- Project ID: `kempt-ember-0skhn`
+- Firestore Database ID: `ai-studio-d329c488-1cc8-4ee4-a740-e33024e08bf7` (always target this exact database ID explicitly — do NOT use `(default)`)
+- Auth Domain: `kempt-ember-0skhn.firebaseapp.com`
+- Storage Bucket: `kempt-ember-0skhn.firebasestorage.app`
+- Messaging Sender ID: `996961489426`
+
+Authentication providers required in Firebase:
+- Google Sign-In
+- Anonymous Sign-In (for guests)
+- Email / Password (for Gmail accounts)
+
+Old data cleanup & reuse:
+- Reuse all 14 Firestore collection paths below directly for Near Talk Online Mode.
+- Include an admin-only **"Reset / Wipe Legacy Data"** button (with double confirmation) inside the Admin Panel that batch-deletes old documents from `waitingQueue`, `chats` (including `messages` and `callSignals`), `reports`, `moderationEvents`, `blocks`, `friendRequests`, `friends`, `publicProfiles`, and non-admin `users` (including `history`), keeping the admin account intact.
+
+================================================================
+2. MODE SWITCHING & ONLINE USER FLOW
+================================================================
+- Provide a clear switch between **Nearby (Offline WiFi / Hotspot)** and **Online** mode inside the app.
+- **Online Home Screen:** Do not open the account creation/setup screen immediately. First show a clean welcome screen with an animated **0 → N live online counter** and a **Start** button.
+- **Setup Screen:** Users choose either **Guest (no login)** or **Logged-in Account (Google or Gmail/Password)**, with optional nickname (max 24 chars), optional gender (`male` | `female` | `unspecified`), 18+ age confirmation, and rules acceptance.
+- **Account Types & 7-Day Expiry:**
+  - **Guest (`anonymous`):** Unlimited sessions, auto-assigned alias `Stranger #0000`, NO saved chat history, NO access to user directory, friend requests, or friends list.
+  - **Logged-in Account:** Seamless Guest → Account upgrade (linking Google or Email/Password without losing session). **Automatic 7-day account expiry** (`expiresAt = createdAt + 7 days`) for all non-admin accounts; check expiry on login/launch and require renewal or remove expired data. Support permanent self-service account deletion (with re-authentication, removing profile, public profile, history, and on-device transcripts).
+- **Android Back-Button & Session Navigation:**
+  - Pressing Back inside a chat or any Online sub-screen must navigate cleanly inside Online Mode — never exit the app directly from inside a chat.
+  - Exiting a chat returns to the **Start Chat setup screen**, not the initial welcome screen.
+  - Pressing **Next** ends the current chat and immediately starts searching for another online partner.
+  - On app reopen, verify in Firestore that `chats/{activeChatId}` actually has `status == 'active'` before restoring; otherwise immediately clear `activeChatId` and `isSearching` so ended chats never reopen.
+- **Language Support:** Full English / Bengali (`en` / `bn`) toggle persisted on device.
+
+================================================================
+3. LIVE ONLINE COUNTER & 1-TO-1 MATCHING
+================================================================
+- **Live Online Presence:** Track active online users with an ephemeral heartbeat (90-second expiry / remove on leave) to power the animated 0 → N online counter on the Online Home screen.
+- **Atomic Random Matching:**
+  - Use the global `/waitingQueue/{userId}` collection.
+  - Match two users with `status == 'waiting'` inside an atomic Firestore transaction.
+  - Never match with self, expired queue entries (`expiresAt <= now`), or mutually blocked users (`/blocks/{userId}/blockedUsers/{blockedUserId}`).
+  - Create `/chats/{chatId}` with exactly 2 distinct participants, mark both queue entries as `'matched'`, and update both users' `activeChatId` and `isSearching: false`.
+- **Friends & Direct Chat (Logged-in Accounts Only):**
+  - Zero-PII directory of active logged-in accounts (`/publicProfiles`).
+  - Send, accept, and decline friend requests (`/friendRequests`).
+  - Saved friends list (`/friends/{userId}/list/{friendUid}`) with direct 1-to-1 chat & call.
+
+================================================================
+4. CHAT ROOM & AUDIO CALL SYSTEM
+================================================================
+- **Clean Minimal Room Layout:**
+  - **Top bar:** Pulsing online dot + `Stranger Online` / `Offline` status (no elapsed timer), Add Friend button (logged-in accounts only), and a top-right **3-dot menu** containing **Mini-Game ("Would You Rather")**, **Report**, and **Block**.
+  - **No clutter:** Do not include any icebreaker banner, vibe meter/safety bar, secret/500-char counter strip under the message box, or PNG card download.
+  - **Composer area:** Put **Exit** and **Next** buttons on the **left side** of the message input box.
+- **Automatic 1-to-1 Audio Call (Natural Voice Only):**
+  - Auto-connect a direct peer-to-peer audio call whenever a chat session becomes `active`, exchanging signaling messages (`offer`, `answer`, `ice`) through `/chats/{chatId}/callSignals/{signalId}` (ordered by `createdAt`, limit 100).
+  - Prevent glare/collisions with deterministic caller election (`myUid < partnerUid` creates the offer).
+  - Queue early ICE candidates until the remote description is set, and ignore duplicate signal IDs.
+  - Provide Mute/Unmute and Speaker controls plus microphone permission handling with a retry option so text chat continues working even if mic permission is denied.
+- **Text Chat Features:**
+  - Text-only messages (1–500 chars), tap-to-react emojis, swipe-right reply, edit/unsend own message, seen receipts (`✓` / `✓✓`), typing indicator, 10+10 message friend milestone prompt, synced "Would You Rather" mini-game, and optional ephemeral whisper flag (`whisper` / `whisperExpired`).
+- **Partner-Left Lock & Popup:**
+  - Before sending any message, confirm the parent chat document still has `status == 'active'`; catch permission/not-found failures cleanly.
+  - When the partner leaves or disconnects (or chat doc is missing/ended), immediately disable the composer, clear active chat state, and display a centered **Partner Left** popup with **Find Next** and **Back to Setup** actions.
+  - Perform best-effort disconnect cleanup when the user leaves or closes the session.
+- **History Storage (Logged-in Accounts Only):**
+  - Store only lightweight chat summaries in Firestore (`/users/{userId}/history/{historyId}` with `messages` kept empty).
+  - Store full message transcripts privately on the user's device.
+
+================================================================
+5. SAFETY & CONTACT-SHARING MODERATION FILTER
+================================================================
+Validate every outgoing message before sending:
+- Convert Bangla digits (`০-৯`) and English word digits (`zero`/`oh`/`one`..`nine`) to standard digits.
+- Normalize obfuscations (`[dot]`, `(dot)`, ` dot `, `[.]`, `[at]`, `(at)`, ` at `, `[@]`, zero-width characters).
+- Block:
+  - URLs & links (including shorteners like `wa.me`, `t.me`, `fb.com`, `ig.me`, `bit.ly`, `tinyurl.com`, `youtu.be`)
+  - Email addresses
+  - Phone numbers (7–15 digits)
+  - Social media app names / phrases (`whatsapp`, `telegram`, `instagram`, `facebook`, `snapchat`, `discord`, `viber`, `signal`, `imo`, `skype`, `wechat`, `line id`, `tiktok`, `fb id`, `ig handle`, `dm me on`, `add me on`, `call me at`, `my number is`, etc.) and `@handles`
+  - Harassment / abusive phrases
+  - Repeated-character spam (18+ identical characters in a row)
+- On violation: block sending, create a `/moderationEvents` record (`contact_blocked` or `spam_warning`), and increment the user's `warningCount` by 1.
+
+================================================================
+6. EXACT FIRESTORE DATABASE SCHEMA (14 COLLECTIONS)
+================================================================
+1. `/users/{userId}`:
+   `userId`, `gender` (`male|female|unspecified`), optional `nickname` (<=24), `ageVerified` (bool), `accountStatus` (`active|restricted|banned`), `authType` (`account|guest`), `anonymousAlias` (`Stranger #0000`), `createdAt`, `lastSeen`, optional `expiresAt` (7-day expiry), `activeChatId` (<=128), `isSearching` (bool), `warningCount` (0–1000), `rulesAccepted` (bool).
+2. `/users/{userId}/history/{historyId}`:
+   `historyId`, `chatId`, `partnerAlias`, optional `partnerUid`, optional `partnerGender`, `mood` (<=32), `lastSnippet` (<=160), `messageCount` (0–500), `durationSec` (0–86400), `vibeTitle` (<=80), `messages` (list <=150, usually `[]`), `endedAt`.
+3. `/publicProfiles/{userId}` (zero-PII directory):
+   `userId`, `displayName` (<=24), `gender`, `accountStatus`, `lastSeen`, `expiresAt`.
+4. `/friendRequests/{requestId}`:
+   `requestId`, `fromUid`, `toUid` (`!= fromUid`), `fromName`, `fromGender`, `toName`, `toGender`, `status` (`pending|accepted|declined`), `createdAt`.
+5. `/friends/{userId}/list/{friendUid}`:
+   `friendUid`, `displayName`, `gender`, `createdAt`.
+6. `/waitingQueue/{userId}`:
+   `userId`, `anonymousAlias`, optional `gender`, `joinedAt`, `status` (`waiting|matched|cancelled`), `expiresAt`.
+7. `/chats/{chatId}`:
+   `chatId`, `participants` (exact 2 distinct UIDs), `participantAliases` (map), optional `participantGenders` (map), `typing` (map), `mood` (<=32), `speedMode` (bool), `icebreaker` (<=200), `status` (`active|ended`), `createdAt`, `lastMessageAt`, `expiresAt`, optional `endedAt`, optional `endedBy`, optional `seenBy` (map <=4), optional `activeGame` (map <=10 or null).
+8. `/chats/{chatId}/messages/{messageId}`:
+   `senderId`, `senderAlias`, `text` (1–500), `timestamp`, `moderationStatus` (`clean|flagged`), optional `whisper` (bool), optional `whisperExpired` (bool), optional `editedAt`, optional `reactions` (map <=4), optional `replyTo` (`{ messageId, senderAlias, text <=160 }`).
+9. `/chats/{chatId}/callSignals/{signalId}`:
+   `type` (`offer|answer|ice`), `senderId`, `payload` (1–16000), `createdAt`.
+10. `/reports/{reportId}`:
+    `reporterId`, `reportedUserId`, `chatId` (real chatId or `directory|friends|requests` for logged-in accounts), `reason` (`harassment|spam|inappropriate_content|contact_sharing|other`), `details` (<=400), `status` (`pending|reviewed|resolved|dismissed`), `createdAt`.
+11. `/blocks/{userId}/blockedUsers/{blockedUserId}`:
+    `blockedUserId`, `createdAt`.
+12. `/moderationEvents/{eventId}`:
+    `userId`, `chatId`, `type` (`contact_blocked|spam_warning|restriction|report_filed`), `reason` (1–200), `createdAt`.
+13. `/settings/{settingId}`:
+    `retentionHours` (1–720), `maxMessageLength` (100–1000), `queueExpiryMinutes` (1–60), `rateLimitPerMinute` (5–120), `updatedAt`, `updatedBy`.
+14. `/admins/{adminId}`:
+    `role` (`admin`), `createdAt`. (Never client-writable.)
+
+================================================================
+7. FIRESTORE SECURITY RULES (EXACT ENFORCEMENT)
+================================================================
+- Global default deny for all unmatched paths.
+- Admin check: verified email `armanhatiya24@gmail.com` (`email_verified == true`) OR existence of `/admins/{uid}`.
+- Validate all document IDs (`^[a-zA-Z0-9_\-]+$`, 1–128 chars), strict allowed/required fields, field types/lengths, immutable identity/timestamp fields, and server timestamps (`request.time`).
+- `/users/{userId}`: read by owner/admin, list by admin; owner creates active user with `warningCount == 0`, `activeChatId == ''`, `isSearching == false`; owner updates restricted to specific tiers (profile fields, chat/search state, `warningCount + 1`, or `lastSeen` heartbeat); admin can update status and delete.
+- `/users/{userId}/history`, `/publicProfiles`, `/friendRequests`, `/friends`: STRICTLY block anonymous guests; only verified logged-in accounts (and admin where needed).
+- `/waitingQueue/{userId}`: owner creates `'waiting'` and updates status/expiresAt; another active user can only flip `'waiting'` → `'matched'` without altering other fields.
+- `/chats/{chatId}`: accessible strictly by the 2 participants or admin; updates only while `status == 'active'` (`typing`, `seenBy`, `icebreaker`, `activeGame`, `participantAliases`/`participantGenders`, `lastMessageAt`, or transition `'active'` → `'ended'` with `endedAt == request.time` and `endedBy == request.auth.uid`); delete admin only.
+- `/chats/{chatId}/messages/{messageId}`: create/update/delete strictly require parent chat `status == 'active'`, participant membership, and active user status. Updates limited to `reactions`, `whisperExpired`, or sender-only `text` + `editedAt`.
+- `/chats/{chatId}/callSignals/{signalId}`: read/list by participants or admin; create requires active parent chat + participant + `senderId == request.auth.uid` + `createdAt == request.time`; updates forbidden (immutable); delete by participant or admin.
+- `/reports/{reportId}`: signed-in create (`reportedUserId != request.auth.uid`, `status == 'pending'`, referencing a real chat where reporter participated OR `directory`/`friends`/`requests` for logged-in accounts); read/list/update (`status` only)/delete admin only.
+- `/blocks/{userId}/blockedUsers/{blockedUserId}`: owner/admin read/delete, owner create (`blockedUserId != userId`), updates forbidden.
+- `/moderationEvents/{eventId}`: signed-in create (`contact_blocked|spam_warning|report_filed`, `userId == request.auth.uid`); read/update/delete admin only.
+- `/settings/{settingId}`: readable by signed-in users; list/create/update admin only; delete forbidden.
+- `/admins/{adminId}`: get by owner/admin, list by admin; client create/update/delete forbidden.
+
+================================================================
+8. ADMIN PANEL
+================================================================
+- Strictly restricted to verified admin (`armanhatiya24@gmail.com` or `/admins/{uid}`).
+- **6 KPI Counts:** Total Users, Active Users, Waiting Queue Count, Active Chats Count, Pending Reports Count, Moderation Events Count.
+- **4 Tabs:**
+  1. **Reports:** View all user reports and change status (`reviewed`, `resolved`, `dismissed`).
+  2. **Users:** Browse all users and switch account status (`active`, `restricted`, `banned`).
+  3. **Moderation Events:** Inspect and delete violation logs.
+  4. **Settings:** Edit and save `retentionHours`, `maxMessageLength`, `queueExpiryMinutes`, and `rateLimitPerMinute`.
+- **Top Actions:**
+  - **Refresh** all KPIs and lists.
+  - **Clean Expired (7+ Days):** Batch-delete expired non-admin accounts, stale queue entries, and expired chats.
+  - **Reset / Wipe Legacy Data:** Double-confirmation batch wipe of old data from the shared database while preserving the admin account.

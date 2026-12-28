@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WifiTethering
@@ -119,6 +120,7 @@ import com.example.ui.theme.BrandTealDark
 import com.example.ui.theme.CrimsonError
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.util.DateTimeUtils
+import com.example.online.ui.OnlineModeContainer
 import com.example.util.LocalAppStrings
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
@@ -148,6 +150,7 @@ fun AppNavigation(
         listOf(
             TopLevelDestination(Screen.ROUTE_HOME, strings.navChats, Icons.Rounded.ChatBubble, Icons.Outlined.ChatBubbleOutline, "nav_chats"),
             TopLevelDestination(Screen.ROUTE_NEARBY, strings.navNearby, Icons.Rounded.Radar, Icons.Rounded.WifiTethering, "nav_nearby"),
+            TopLevelDestination(Screen.ROUTE_ONLINE, "Online", Icons.Rounded.Public, Icons.Rounded.Public, "nav_online"),
             TopLevelDestination(Screen.ROUTE_CALLS, strings.navCalls, Icons.Rounded.Call, Icons.Outlined.Call, "nav_calls"),
             TopLevelDestination(Screen.ROUTE_SETTINGS, strings.navSettings, Icons.Rounded.Settings, Icons.Outlined.Settings, "nav_settings"),
         )
@@ -277,7 +280,7 @@ fun AppNavigation(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val currentRoute = currentDestination?.route
-    val isTopLevelRoute = topLevelDestinations.any { dest ->
+    val isTopLevelRoute = currentRoute != Screen.ROUTE_ONLINE && topLevelDestinations.any { dest ->
         currentDestination?.hierarchy?.any { it.route == dest.route } == true
     }
 
@@ -525,6 +528,14 @@ fun AppNavigation(
                                     navController.navigate(Screen.ROUTE_CONNECTIONS) {
                                         launchSingleTop = true
                                     }
+                                },
+                            )
+                        }
+
+                        composable(Screen.ROUTE_ONLINE) {
+                            OnlineModeContainer(
+                                onSwitchToNearby = {
+                                    navigateTopLevel(navController, Screen.ROUTE_HOME)
                                 },
                             )
                         }

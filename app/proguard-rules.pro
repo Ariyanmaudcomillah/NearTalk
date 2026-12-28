@@ -99,3 +99,12 @@
 -dontwarn com.google.android.gms.**
 -dontwarn javax.annotation.**
 -dontwarn org.slf4j.**
+
+# Preserve WebRTC native/JNI classes & Firebase Auth/Firestore reflection
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**
+-keep class com.example.online.*Doc { *; }
+-keep class com.example.online.ReplyToPayload { *; }
+-keep class com.example.online.LocalTranscript* { *; }
+-dontwarn com.google.firebase.**
+

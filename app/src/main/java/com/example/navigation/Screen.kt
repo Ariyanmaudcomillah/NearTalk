@@ -16,6 +16,7 @@ object Screen {
     const val ROUTE_LOCATION_MAP = "location_map?peerId={peerId}&messageId={messageId}"
     const val ROUTE_FAST_SHARE = "fast_share?mode={mode}&peerId={peerId}"
     const val ROUTE_CHAT_DETAIL = "chat/{peerId}"
+    const val ROUTE_ONLINE = "online"
 
     fun chatDetailRoute(peerId: String): String = "chat/$peerId"
     fun findFriendRoute(peerId: String = "pick"): String = "find_friend/$peerId"
